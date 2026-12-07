@@ -1,0 +1,348 @@
+% =====================================================================
+%  HPI Beamer template — slide catalogue
+%
+%  This file is a *showcase*, not a presentation. It renders every slide
+%  layout the theme provides, so you can page through the PDF, pick the
+%  layouts you want, and copy the corresponding source block into your
+%  own .tex file.
+%
+%  Build:  latexmk -pdf example.tex
+%          (pdflatex, lualatex and xelatex all work; see README.md)
+% =====================================================================
+
+\documentclass{beamerhpi}
+
+% ---------------------------------------------------------------------
+%  Document metadata
+%  The optional [...] argument is what appears in the *footer*;
+%  the {...} argument is what appears on the *title slide*.
+% ---------------------------------------------------------------------
+\title[HPI Beamer template: slide catalogue]{Nonlinear LDA with Normalizing Flows}
+\subtitle{Mathematics for Machine Learning}
+\date{\today}
+\author[Speaker]{Ivaylo Staykov\\ \bigskip Supervisor: N.\,N.}
+\institute{Hasso Plattner Institute}
+
+% Extra packages you are likely to want for a maths talk.
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+
+\begin{document}
+
+% =====================================================================
+%  1. TITLE SLIDE
+%     Frame option: [title]
+%     Body stays empty — the layout is drawn from \title, \subtitle,
+%     \author and \institute above.
+% =====================================================================
+\begin{frame}[title]
+\end{frame}
+
+
+% =====================================================================
+%  2. SECTION DIVIDERS
+%     Frame option: [section={variant=..., title=...}]
+%     variant = colored (default) | gray | yellow
+%
+%     By default a divider also reprints subtitle + author + institute.
+%     Pass empty subtitle={} / extra={} to suppress them (see below).
+% =====================================================================
+
+\section{Section Dividers}
+
+% --- 2a. colored (default variant) ----------------------------------
+\begin{frame}[section={
+	title={Colored Divider},
+	subtitle={The default section slide},
+	extra={},
+}]
+\end{frame}
+
+% --- 2b. gray -------------------------------------------------------
+\begin{frame}[section={
+	variant=gray,
+	title={Gray Divider},
+	subtitle={Same layout, muted squares},
+	extra={},
+}]
+\end{frame}
+
+% --- 2c. yellow (full-bleed, title only) ----------------------------
+%     The yellow variant ignores subtitle/extra and drops the logo.
+\begin{frame}[section={
+	variant=yellow,
+	title={Yellow Divider},
+}]
+\end{frame}
+
+
+% =====================================================================
+%  3. TABLE OF CONTENTS
+%     The inner theme redefines \tableofcontents to highlight the
+%     current (sub)section and shade the rest.
+% =====================================================================
+\begin{frame}{Table of Contents}
+	\tableofcontents
+\end{frame}
+
+
+% =====================================================================
+%  4. PLAIN CONTENT FRAME
+%     The default frame: HPI logo top right, title top left,
+%     date / short title / slide number in the footer.
+% =====================================================================
+\section{Content Layouts}
+\subsection{Text}
+
+\begin{frame}{Plain Content Frame}
+	This is the standard body text. Content starts at the top of the
+	content area by default; pass \texttt{[c]} to the frame to centre it
+	vertically instead.
+
+	\bigskip
+	Font sizes are overridden by the theme to match the PowerPoint
+	master: {\small small}, {\footnotesize footnotesize},
+	{\scriptsize scriptsize}, {\tiny tiny}, {\large large},
+	{\Large Large}.
+\end{frame}
+
+
+% =====================================================================
+%  5. ITEMIZE — three levels
+%     Level 1: filled dot, level 2: outlined dot, level 3: dash.
+% =====================================================================
+\begin{frame}{Itemized Lists}
+	\begin{itemize}
+		\item First level uses a filled HPI-red bullet
+		\begin{itemize}
+			\item Second level uses an outlined bullet
+			\begin{itemize}
+				\item Third level uses a dash
+			\end{itemize}
+		\end{itemize}
+		\item Keep bullets short — the body font is large by design
+	\end{itemize}
+\end{frame}
+
+
+% =====================================================================
+%  6. ENUMERATE — three levels
+%     Level 1: 1. 2. 3.  Level 2: a) b) c)  Level 3: i) ii) iii)
+% =====================================================================
+\begin{frame}{Numbered Lists}
+	\begin{enumerate}
+		\item First level is numbered
+		\begin{enumerate}
+			\item Second level uses letters
+			\begin{enumerate}
+				\item Third level uses roman numerals
+			\end{enumerate}
+		\end{enumerate}
+		\item Back to the first level
+	\end{enumerate}
+\end{frame}
+
+
+% =====================================================================
+%  7. TWO COLUMNS
+%     [T] aligns the columns at the top. The <1->/<2-> overlay
+%     specifications make the columns appear one after the other.
+% =====================================================================
+\subsection{Columns and Blocks}
+
+\begin{frame}{Two Columns}
+	\begin{columns}[T]
+		\begin{column}{0.5\textwidth}<1->
+			\textbf{Left column}
+			\begin{itemize}
+				\item Appears on overlay 1
+				\item Width set to \texttt{0.5\textbackslash textwidth}
+			\end{itemize}
+		\end{column}
+
+		\begin{column}{0.5\textwidth}<2->
+			\textbf{Right column}
+			\begin{itemize}
+				\item Appears on overlay 2
+				\item Use uneven splits (0.55 / 0.45) when one side is denser
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+
+% =====================================================================
+%  8. BLOCKS
+% =====================================================================
+\begin{frame}{Blocks}
+	\begin{block}{Block Title}
+		Blocks group related statements under a bold heading.
+	\end{block}
+
+	\begin{block}{Another Block}
+		\begin{itemize}
+			\item Blocks stack vertically
+			\item They work well for problem / solution / consequence structures
+		\end{itemize}
+	\end{block}
+\end{frame}
+
+
+% =====================================================================
+%  9. STEPWISE REVEAL
+% =====================================================================
+\begin{frame}{Stepwise Reveal}
+	\begin{itemize}
+		\item<1-> Shown from the first overlay
+		\item<2-> Added on the second
+		\item<3-> Added on the third
+	\end{itemize}
+
+	\bigskip
+	\onslide<4->{Use \texttt{\textbackslash onslide} for whole blocks,
+	\texttt{\textbackslash pause} for a quick sequential reveal.}
+\end{frame}
+
+
+% =====================================================================
+%  10. FIGURE
+%      Captions are footnotesize with a bold label; the figure label
+%      prefix ("Figure 1:") is suppressed by the theme.
+% =====================================================================
+\subsection{Figures, Tables, Maths}
+
+\begin{frame}{Figure with Caption}
+	\begin{figure}
+		\centering
+		% Replace this TikZ placeholder with:
+		% \includegraphics[height=0.65\textheight,keepaspectratio]{images/your-plot.pdf}
+		\begin{tikzpicture}
+			\draw[hpilightgray, fill=hpilightgray!40] (0,0) rectangle (16,7);
+			\node[hpigray] at (8,3.5) {\large your figure here};
+		\end{tikzpicture}
+		\caption{Scale figures with \texttt{height=0.65\textbackslash textheight,keepaspectratio}}
+	\end{figure}
+\end{frame}
+
+
+% =====================================================================
+%  11. TABLE
+% =====================================================================
+\begin{frame}{Table}
+	\begin{table}
+		\centering
+		\begin{tabular}{lrr}
+			\toprule
+			Model & Train accuracy & Test accuracy \\
+			\midrule
+			Plain LDA          & 0.00 & 0.00 \\
+			1 coupling layer   & 0.00 & 0.00 \\
+			4 coupling layers  & 0.00 & 0.00 \\
+			\bottomrule
+		\end{tabular}
+		\caption{Keep tables sparse — the body font is 18\,pt}
+	\end{table}
+\end{frame}
+
+
+% =====================================================================
+%  12. MATHS, THEOREMS, DEFINITIONS, LEMMAS
+%      The class loads beamer with [notheorems]; the inner theme then
+%      defines theorem / definition / lemma (and starred variants that
+%      print no number).
+% =====================================================================
+\begin{frame}{Maths and Theorem Environments}
+	A displayed equation:
+	\begin{equation*}
+		\log p_X(x) = \log p_Z\bigl(f(x)\bigr)
+			+ \log\left|\det \frac{\partial f}{\partial x}(x)\right|
+	\end{equation*}
+
+	\begin{definition*}
+		A normalizing flow is a diffeomorphism $f:\mathbb{R}^d \to \mathbb{R}^d$
+		with a tractable Jacobian determinant.
+	\end{definition*}
+
+	\begin{lemma*}
+		An affine coupling layer has a triangular Jacobian.
+	\end{lemma*}
+\end{frame}
+
+\begin{frame}{Numbered Theorem}
+	\begin{theorem}
+		Drop the star to get a numbered environment.
+	\end{theorem}
+
+	\begin{proof}
+		Proofs get the usual QED symbol.
+	\end{proof}
+\end{frame}
+
+
+% =====================================================================
+%  13. VERTICALLY CENTERED FRAME
+%      Frame option: [c]
+% =====================================================================
+\subsection{Frame Variants}
+
+\begin{frame}[c]{Vertically Centered}
+	\begin{center}
+		\Large Pass \texttt{[c]} to centre the body vertically.
+	\end{center}
+\end{frame}
+
+
+% =====================================================================
+%  14. FRAME WITH NAVIGATION SIDEBAR
+%      Frame option: [sidebar]
+%      Narrows the content area and shows the section/subsection tree
+%      on the right, with the current one highlighted.
+% =====================================================================
+\begin{frame}[sidebar]{Frame with Navigation Sidebar}
+	\begin{itemize}
+		\item The sidebar lists sections and subsections
+		\item The current one is bold, the rest are shaded
+		\item The content area narrows to make room for it
+	\end{itemize}
+\end{frame}
+
+
+% =====================================================================
+%  15. EMPTY / FULL-BLEED FRAME
+%      Frame option: [empty]
+%      No logo, no title, no footer, 1 cm margins all round — use it for
+%      one big figure, a screenshot, or a quote.
+% =====================================================================
+\begin{frame}[empty]
+	\begin{center}
+		\vfill
+		\Large An \texttt{[empty]} frame: no logo, no title, no footer.
+		\vfill
+	\end{center}
+\end{frame}
+
+
+% =====================================================================
+%  16. CLOSING SLIDE
+%      A yellow divider makes a clean "thank you" / "questions" slide.
+% =====================================================================
+\begin{frame}[section={
+	variant=yellow,
+	title={Thank you --- Questions?},
+}]
+\end{frame}
+
+
+% =====================================================================
+%  17. APPENDIX / BACKUP
+%      \appendix stops the frame counter from inflating the talk length.
+% =====================================================================
+\appendix
+
+\begin{frame}{Backup Slide}
+	Everything after \texttt{\textbackslash appendix} is counted
+	separately — useful for backup material you only show if asked.
+\end{frame}
+
+\end{document}

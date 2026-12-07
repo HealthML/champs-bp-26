@@ -1,0 +1,14 @@
+# LaTeX build artifacts
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+
+# Compiled slides (but never the theme's own graphics)
+/*.pdf

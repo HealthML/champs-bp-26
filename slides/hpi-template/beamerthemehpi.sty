@@ -1,0 +1,58 @@
+\mode<presentation>
+
+%% Basic slide geometry
+% Paper dimensions of the PowerPoint template
+% Content margins of the 'flexible Content' slide layout in PowerPoint
+\geometry{paperwidth=33.867cm, paperheight=19.05cm,
+	hmargin=1.25cm,
+	head=0cm, foot=0cm, vmargin=0cm, % beamer does not play well with vertical margins
+}
+
+\makeatletter
+
+% Do not center text vertically but start at the top
+\beamer@centeredfalse
+\define@key{beamerframe}{t}[true]{% top (default)
+	\beamer@frametopskip=0pt\relax%
+	\beamer@framebottomskip=0pt plus 1fil\relax%
+	\beamer@frametopskipautobreak=\beamer@frametopskip\relax%
+	\beamer@framebottomskipautobreak=\beamer@framebottomskip\relax%
+}
+\define@key{beamerframe}{c}[true]{% center
+	\beamer@frametopskip=0pt plus 1fil\relax%
+	\beamer@framebottomskip=0pt plus 1fil\relax%
+	\beamer@frametopskipautobreak=\beamer@frametopskip\relax%
+	\beamer@framebottomskipautobreak=\beamer@framebottomskip\relax%
+}
+
+\makeatother
+
+%% Additional packages
+% Tikz for style elements
+\RequirePackage{tikz}
+\usetikzlibrary{calc}
+% grffile for dots in image/... file names
+\RequirePackage{grffile}
+
+% etoolbox for conditional elements etc.
+\RequirePackage{etoolbox}
+
+% xkeyval for slide template keys
+\RequirePackage{xkeyval}
+
+% styling of figure captions
+\RequirePackage[font=footnotesize,labelfont=bf]{caption}
+\captionsetup[figure]{labelformat=empty}
+
+%% Delegate theme definitions
+% inner theme for texts, lists, ...
+\useinnertheme{hpi}
+% outer theme for slide structure
+\useoutertheme{hpi}
+\useoutertheme{hpi-sidebar}
+% HPI brand colors
+\usecolortheme{hpi}
+% HPI font
+\usefonttheme{hpi}
+
+\mode<all>

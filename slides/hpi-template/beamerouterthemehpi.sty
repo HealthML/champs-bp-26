@@ -1,0 +1,206 @@
+\mode<presentation>
+
+% Slide background
+\defbeamertemplate{background}{debug-background}{
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		%\draw (1.25cm, -3.77cm) rectangle ++(31.37cm, -13.95cm); % Debug the content area
+	\end{tikzpicture}
+}
+
+% Logo
+\defbeamertemplate{logo}{hpi-logo-b}{
+	% Standard slide header: logo
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		% HPI logo (only image) in upper right corner
+		\node[inner sep=0, anchor=north west] at (31.14cm, -0.72cm) {\includegraphics[width=2cm]{beamerhpi-graphics/HPI-Logo-b.pdf}};
+	\end{tikzpicture}
+}
+\defbeamertemplate{logo}{hpi-logo-claim}{
+	% title and section title: logo, claim
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		% HPI logo (with single subline) in upper right corner
+		\node[inner sep=0, anchor=north west] at (27.89cm, -1.23cm) {\includegraphics[width=4.73cm]{beamerhpi-graphics/HPI-Logo-sl1.pdf}};
+		% HPI claim in lower left corner
+		\node[inner sep=0, anchor=north west] at (1.21cm, -15.58cm) {\includegraphics[width=6.19cm]{beamerhpi-graphics/HPI-Claim.pdf}};
+	\end{tikzpicture}
+}
+
+% Frame title
+\defbeamertemplate{frametitle}{hpi}
+{
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		\node[anchor=north west, text width=27.53cm, align=flush left, inner sep=0pt] at (1.25cm, -0.92cm) {\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\strut\insertframetitle\strut};
+		%\draw (1.25cm, -0.92cm) rectangle ++(27.53cm, -2.71cm); % For Debugging
+	\end{tikzpicture}
+	% beamer advances the body content by the height of the header
+	\vspace{3.77cm}
+	% but also by some more skips and spaces that we want to get rid of
+	\vspace{-1.5cm}
+	\par
+}
+
+% Footline
+\defbeamertemplate{footline}{hpi}
+{
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		% font should be vertically centered in their boxes according to optics, not according to the total letter height.
+		% shifting downwards by 1pt looks very similar to the PowerPoint template
+		% date
+		\node[anchor=east, inner sep=0pt] at (0.62cm+2.73cm, -17.87cm-0.505cm-1pt) {\usebeamerfont{date in head/foot}\usebeamercolor[fg]{date in head/foot}\insertshortdate\strut};
+		% footline
+		\node[anchor=west, inner sep=0pt] at (4.27cm, -17.87cm-0.505cm-1pt) {\usebeamerfont{title in head/foot}\usebeamercolor[fg]{title in head/foot}\insertshorttitle\strut};
+		% slide number
+		\node[anchor=east, inner sep=0pt] at (32.03cm+1.36cm, -17.87cm-0.505cm-1pt) {\usebeamerfont{page number in head/foot}\usebeamercolor[fg]{page number in head/foot}\insertframenumber\strut};
+		% For Debugging
+		% Area for date
+		%\draw (0.62cm, -17.87cm) rectangle ++(2.73cm, -1.01cm);
+		% Area for footer
+		%\draw (4.27cm, -17.87cm) rectangle ++(24.46, -1.01cm);
+		% Area for slide number
+		%\draw (32.03cm, -17.87cm) rectangle ++(1.36cm, -1.01cm);
+	\end{tikzpicture}
+	% beamer uses the box height of the footline in the text height computation.
+	% https://github.com/josephwright/beamer/blob/main/base/beamerbaseframecomponents.sty#L165C3-L167C30
+	% height for beamer's text height computation
+	\vspace{1.33cm}
+	% beamer adds 4pt
+	\vspace{-4pt}
+}
+
+% Special title and section title frames
+\defbeamertemplate{background}{hpi-title}{
+	% Title slide background: main building
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		% HPI main building in lower right corner
+		% bottom crop: 9.68 - 8.98 = 0.7
+		% right crop: 20.88 - 18.33 = 2.55
+		\node[inner sep=0, anchor=north west] at (15.54cm, -10.07cm) {\includegraphics[trim=0 0.7cm 2.55cm 0, clip, width=18.33cm]{beamerhpi-graphics/HPI-H.png}};
+	\end{tikzpicture}
+}
+\defbeamertemplate{background}{hpi-section}{
+	% Section slide background: colored network of squares
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		% Network in lower right corner
+		\pgfkeys{/hpi-title/variant/.get=\hpiSectionVariant}
+		\ifdefstring{\hpiSectionVariant}{Yellow}{
+			\fill[color=hpiyellow] (current page.north west) rectangle (current page.south east);
+			\node[inner sep=0, anchor=south west, opacity=0.7] at (current page.south west) {\includegraphics[width=14.26cm,trim={5.12cm 2.72cm 0 0},clip]{beamerhpi-graphics/HPI-Squares-White.pdf}};
+			\node[inner sep=0, anchor=north west] at ($(current page.north west)+(0.7cm,-0.72cm)$) {\includegraphics[width=32.42cm]{beamerhpi-graphics/HPI-Frame-Claim.pdf}};
+		}{
+			\node[inner sep=0, anchor=south east] at (current page.south east) {\includegraphics[width=20.6cm]{beamerhpi-graphics/HPI-Squares-\hpiSectionVariant.pdf}};
+		}
+	\end{tikzpicture}
+}
+
+\defbeamertemplate{title page}{hpi-title}{
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		\node[anchor=south west, text width=20.9cm, align=flush left, inner sep=0] at (1.25cm,-2.61cm-3cm){%
+			\usebeamerfont{title}\usebeamercolor[fg]{title}\strut\pgfkeys{/hpi-title/title}\strut\par%
+		};
+		\node[anchor=north west, text width=20.9cm, align=flush left, inner sep=0] at (1.25cm,-6.95cm){%
+			\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\strut\pgfkeys{/hpi-title/subtitle}\strut\par%
+		};
+		\node[anchor=north west, text width=14.29cm, align=flush left, inner sep=0] at (1.25cm,-9.13cm){%
+			\usebeamerfont{title extras}\usebeamercolor[fg]{title extras}\strut\pgfkeys{/hpi-title/extra}\strut\par%
+		};
+		% For Debugging
+		% Area for title
+		%\draw (1.25cm,-2.61cm) rectangle ++(20.9cm,-3cm);
+		% Area for subtitle
+		%\draw (1.25cm,-6.95cm) rectangle ++(20.9cm,-2.1cm);
+		% Area for speaker etc.
+		%\draw (1.25cm,-9.13cm) rectangle ++(14.29cm,-3.5cm);
+	\end{tikzpicture}
+}
+\defbeamertemplate{title page}{hpi-section-yellow}{
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		\node[anchor=north west, text width=23.44cm, align=flush left, inner sep=0] at (2.1cm,-3.07){%
+			\usebeamerfont{title on section yellow}\usebeamercolor[fg]{title on section yellow}\strut\pgfkeys{/hpi-title/title}\strut\par%
+		};
+		% For Debugging
+		% Area for title
+		%\draw (2.1cm,-3.07cm) rectangle ++(23.44cm,-2.26cm);
+	\end{tikzpicture}
+}
+
+% by default use standard frame template
+\BeforeBeginEnvironment{frame}{%
+	\newgeometry{
+		hmargin=1.25cm,
+		head=0cm, foot=0cm, vmargin=0cm
+	}
+	\setbeamertemplate{background}{}
+	\setbeamertemplate{logo}[hpi-logo-b]
+	\setbeamertemplate{frametitle}[hpi]
+	\setbeamertemplate{footline}[hpi]
+	\setbeamertemplate{headline}{\insertlogo}
+	\setbeamertemplate{sidebar right}{}
+}
+
+\pgfkeys{
+	/hpi-title/.is family, /hpi-title/.cd,
+	default/.style = {/hpi-title,
+		title = {\inserttitle},
+		subtitle = {\insertsubtitle},
+		extra = {\usebeamerfont{author}\usebeamercolor[fg]{author}\strut\insertauthor\strut\par%
+		\usebeamerfont{institute}\usebeamercolor[fg]{institute}\strut\insertinstitute\strut\par},
+		variant = colored,
+	},
+	title/.initial =,
+	subtitle/.initial =,
+	extra/.initial =,
+	variant/.initial=Color,
+	variant/.is choice,
+	variant/colored/.code={\pgfkeyssetvalue{/hpi-title/variant}{Color}},
+	variant/gray/.code={\pgfkeyssetvalue{/hpi-title/variant}{Gray}},
+	variant/yellow/.code={\pgfkeyssetvalue{/hpi-title/variant}{Yellow}},
+}
+
+\makeatletter
+
+% use title versions for key 'title'
+\define@key{beamerframe}{title}[]{%
+	\pgfkeys{/hpi-title, default, #1}
+	\setbeamertemplate{background}[hpi-title]
+	\setbeamertemplate{logo}[hpi-logo-claim]
+	\setbeamertemplate{frametitle}{}
+	\setbeamertemplate{footline}{}
+	\setbeamertemplate{title page}[hpi-title]
+ 	\usebeamertemplate***{title page}
+ 	\setbeamertemplate{sidebar right}{}
+}
+
+% use section versions for key 'section'
+\define@key{beamerframe}{section}[]{%
+	\pgfkeys{/hpi-title, default, #1}
+	\setbeamertemplate{background}[hpi-section]
+	\pgfkeys{/hpi-title/variant/.get=\hpiSectionVariant}
+	\ifdefstring{\hpiSectionVariant}{Yellow}{
+		\setbeamertemplate{logo}{}
+		\setbeamertemplate{title page}[hpi-section-yellow]
+	}{
+		\setbeamertemplate{logo}[hpi-logo-claim]
+		\setbeamertemplate{title page}[hpi-title]
+	}
+	\setbeamertemplate{frametitle}{}
+	\setbeamertemplate{footline}{}
+	\usebeamertemplate***{title page}
+	\setbeamertemplate{sidebar right}{}
+}
+
+% provide a template for empty slides
+\define@key{beamerframe}{empty}[]{%
+	\setbeamertemplate{background}{}
+	\setbeamertemplate{logo}{}
+	\setbeamertemplate{frametitle}{}
+	\setbeamertemplate{title page}{}
+	% beamer doesn't work well with vertical margins; we fake them with head-/footline
+	\setbeamertemplate{headline}{\vspace{1cm}}
+	\setbeamertemplate{footline}{\vspace{1cm}\vspace{-4pt}}
+	\setbeamertemplate{sidebar right}{}
+	\newgeometry{left=1cm, right=1cm, head=0cm, foot=0cm, vmargin=0cm}
+}
+
+\makeatother
+
+\mode<all>

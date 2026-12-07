@@ -37,3 +37,6 @@ htmlcov/
 *.local.toml
 *.local.yaml
 *.local.yml
+
+# --- Slide references we may not redistribute ---
+/slides/references/mml-book.pdf
