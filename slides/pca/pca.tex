@@ -1,0 +1,297 @@
+% Principal Component Analysis: a 10-15 minute introduction for the bachelor project team.
+% Build:   pixi run slides slides/pca/pca.tex
+% Figures: pixi run pca-figures   (writes figures/*.pdf and figures/numbers.tex)
+\documentclass{beamerhpi}
+
+\title[Principal Component Analysis]{Principal Component Analysis}
+\subtitle{Seeing our slides in a few numbers}
+\date{\today}
+\author[Ivaylo Staykov]{Ivaylo Staykov\\ \bigskip Bachelor project CHAMPS}
+\institute{Hasso Plattner Institute}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+
+\input{figures/numbers}
+
+% Figures are drawn at their final size; never scale them.
+\newcommand{\fig}[1]{\includegraphics{figures/#1}}
+\newcommand{\key}[1]{\textbf{#1}}
+\newcommand{\T}{^{\top}}
+
+\begin{document}
+
+\begin{frame}[title]
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Our data has far too many dimensions}
+	\fig{pipeline}
+
+	\bigskip
+	\begin{itemize}
+		\item Nobody can look at 2{,}560 axes, and many of them say almost the same thing.
+		\item \key{PCA} finds a few new axes that keep most of the information.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The idea: fewer numbers, almost the same picture}
+	\begin{columns}[T]
+		\begin{column}{0.67\textwidth}
+			\fig{cloud}
+		\end{column}
+		\begin{column}{0.31\textwidth}
+			\vspace{1.2cm}
+			\begin{itemize}
+				\item One dot = one patch, from \pcaPatchCount{} of our liver slides.
+				\item Red and blue rise and fall \key{together}.
+				\item So the position \key{along the line} says almost everything.
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Recap: mean and covariance matrix}
+	\begin{columns}[T]
+		\begin{column}{0.4\textwidth}
+			\fig{covariance}
+		\end{column}
+		\begin{column}{0.58\textwidth}
+			\vspace{0.8cm}
+			\begin{align*}
+				\mu &= \frac{1}{N}\sum_{n=1}^{N} x_n\\[0.35cm]
+				S &= \frac{1}{N}\sum_{n=1}^{N} (x_n-\mu)(x_n-\mu)\T
+				\;=\;
+				\begin{pmatrix}
+					\textcolor{hpigray}{\pcaVarRed} & \textcolor{hpired}{\pcaCovRedBlue}\\
+					\textcolor{hpired}{\pcaCovRedBlue} & \textcolor{hpigray}{\pcaVarBlue}
+				\end{pmatrix}
+			\end{align*}
+
+			\medskip
+			\begin{itemize}
+				\item Diagonal: the \key{spread} (variance) of red and of blue.
+				\item \textcolor{hpired}{Off-diagonal}: do they move \key{together}? Here, strongly.
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{View 1: keep as much spread as possible}
+	\centering
+	\fig{directions}
+
+	\medskip
+	\begin{itemize}
+		\item Squash the cloud onto a direction $b$ of length 1: each patch becomes one number
+			$z = b\T(x-\mu)$.
+		\item The spread of $z$ is $b\T S\,b$. It is largest for the
+			\key{eigenvector of $S$ with the largest eigenvalue}: \; $S\,b_1 = \lambda_1 b_1$.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{View 2: lose as little as possible}
+	\centering
+	\fig{triangle}\hspace{2.2cm}\fig{residuals}
+
+	\medskip
+	\begin{itemize}
+		\item Rebuild each patch from its one number: $\tilde{x} = \mu + z\,b$.
+			What is missing is \textcolor{hpiblue}{lost}.
+		\item Pythagoras: distance$^2$ = kept$^2$ + lost$^2$. The distance is fixed, so
+			keeping the most \key{is} losing the least: \key{the same line wins}.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{PCA in four steps}
+	\centering
+	\fig{steps}
+
+	\medskip
+	{\small Features in different units (say, age and weight)? Divide each by its standard
+	deviation after step 1.}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{What the new axes mean}
+	\fig{meaning}
+
+	\bigskip
+	\begin{itemize}
+		\item PCA never saw a label. On its own it found \key{how much stain} ($z_1$,
+			\pcaKeptOne\,\% of the spread) and \key{which stain} ($z_2$).
+		\item Purple is haematoxylin (nuclei), pink is eosin (almost everything else).
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{The same recipe on all \pcaPixelDim{} pixel values}
+	\fig{gallery}
+
+	\bigskip
+	\begin{itemize}
+		\item Each patch is now one point with \pcaPixelDim{} coordinates
+			(\pcaTrainPatches{} patches, \pcaTrainSlides{} slides, 8 sites).
+		\item Each principal component is itself a small image: brightness, colour, coarse patterns.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{How many components do we need?}
+	\centering
+	\fig{spectrum}
+
+	\medskip
+	\begin{itemize}
+		\item The eigenvalue $\lambda_m$ is the spread along $b_m$. Keeping $M$ components keeps
+			$\lambda_1 + \dots + \lambda_M$.
+		\item Brightness alone is \pcaCapturedOne\,\%. Fine texture is spread thinly over hundreds
+			of components.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Compress, then rebuild}
+	\begin{columns}[T]
+		\begin{column}{0.6\textwidth}
+			\fig{reconstruction}
+		\end{column}
+		\begin{column}{0.38\textwidth}
+			\vspace{1.4cm}
+			\begin{itemize}
+				\item Patches PCA has \key{never seen}.
+				\item Keep $M$ numbers per patch, then rebuild:
+					$\tilde{x} = \mu + B\,z$.
+				\item Few components: blurry and generic.
+				\item More components: sharper.
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Where we use it: Virchow2 features}
+	\centering
+	\fig{tissue-map}
+
+	\medskip
+	\begin{itemize}
+		\item \pcaTissuePatches{} patches $\times$ 2{,}560 features \;$\rightarrow$\; 3 numbers per
+			patch (\pcaTissueKept\,\% of the variance).
+		\item Similar tissue gets a similar colour, \key{without any label}.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Keep in mind}
+	\vspace{0.6cm}
+	\begin{itemize}
+		\setlength{\itemsep}{0.55cm}
+		\item PCA \key{rotates} the axes towards the largest spread and drops the rest.
+		\item It is \key{linear}: curved structure needs other tools (t-SNE, UMAP).
+		\item Largest spread $\neq$ most useful: here it was stain intensity, not disease.
+		\item Different units? Standardise each feature first.
+		\item Fit on \key{training data only}, then apply to everything else.
+	\end{itemize}
+
+	\vfill
+	{\small Based on Deisenroth, Faisal, Ong: \emph{Mathematics for Machine Learning}, chapter 10.
+	All examples use our own liver slides.}
+	\vspace{1.4cm}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Your turn: PCA by hand}
+	\begin{columns}[T]
+		\begin{column}{0.39\textwidth}
+			\fig{exercise}
+		\end{column}
+		\begin{column}{0.59\textwidth}
+			\vspace{0.5cm}
+			Four points:\quad
+			$\begin{pmatrix}1\\3\end{pmatrix},\;
+			\begin{pmatrix}3\\1\end{pmatrix},\;
+			\begin{pmatrix}5\\7\end{pmatrix},\;
+			\begin{pmatrix}7\\5\end{pmatrix}$
+
+			\medskip
+			\begin{enumerate}
+				\item \key{Centre}: find the mean $\mu$ and subtract it.
+				\item \key{Covariance}: $S = \frac{1}{4}\sum_n x_n x_n\T$ of the centred points.
+				\item \key{Eigenvectors}: solve $\det(S - \lambda I) = 0$, then $S\,b = \lambda b$.
+				\item \key{Project}: $z_n = b_1\T x_n$. Draw the line and the new points.
+				\item How much of the spread did you keep?
+			\end{enumerate}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% =====================================================================
+\appendix
+
+\begin{frame}{Solution}
+	\begin{columns}[T]
+		\begin{column}{0.39\textwidth}
+			\fig{exercise-solved}
+		\end{column}
+		\begin{column}{0.59\textwidth}
+			\vspace{0.3cm}
+			\begin{enumerate}
+				\item $\mu = \begin{pmatrix}4\\4\end{pmatrix}$, centred points:
+					$\begin{pmatrix}-3\\-1\end{pmatrix},
+					\begin{pmatrix}-1\\-3\end{pmatrix},
+					\begin{pmatrix}1\\3\end{pmatrix},
+					\begin{pmatrix}3\\1\end{pmatrix}$
+				\item $S = \dfrac{1}{4}\begin{pmatrix}20 & 12\\ 12 & 20\end{pmatrix}
+					= \begin{pmatrix}5 & 3\\ 3 & 5\end{pmatrix}$
+				\item $(5-\lambda)^2 - 9 = 0 \;\Rightarrow\; \lambda_1 = 8,\; \lambda_2 = 2$,\quad
+					$b_{1,2} = \frac{1}{\sqrt{2}}\begin{pmatrix}1\\ \pm 1\end{pmatrix}$
+				\item $z = -2\sqrt{2},\; -2\sqrt{2},\; 2\sqrt{2},\; 2\sqrt{2}$
+				\item Kept: $\dfrac{8}{8+2} = 80\,\%$.\quad Lost per point: $2 = \lambda_2$.
+			\end{enumerate}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{Backup: why the eigenvector? No calculus needed}
+	\begin{itemize}
+		\item Write any direction in the eigenvector axes:\quad
+			$b = c_1 b_1 + c_2 b_2$ \;with\; $c_1^2 + c_2^2 = 1$.
+		\item Then the spread along $b$ is
+			\[
+				b\T S\,b \;=\; \lambda_1 c_1^2 + \lambda_2 c_2^2 ,
+			\]
+			a \key{weighted average} of the eigenvalues.
+		\item An average is largest when all the weight sits on the largest value:
+			$c_1 = 1$, so $b = b_1$ and the spread is $\lambda_1$.
+		\item The spread that is lost is what remains: $\lambda_2$. Both views agree.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Backup: PCA in our code}
+	\begin{itemize}
+		\item The attention viewer's slide map: PCA to 50 components, then t-SNE on those.
+	\end{itemize}
+
+	\bigskip
+\begin{verbatim}
+from sklearn.decomposition import PCA
+
+pca = PCA(n_components=50).fit(train_features)   # learns mean and B
+codes = pca.transform(test_features)             # z = B^T (x - mean)
+print(pca.explained_variance_ratio_.cumsum())    # variance captured
+\end{verbatim}
+
+	\bigskip
+	\begin{itemize}
+		\item scikit-learn divides by $N-1$, the book by $N$. The directions are the same.
+	\end{itemize}
+\end{frame}
+
+\end{document}

@@ -26,6 +26,7 @@ Every direct dependency and why we need it. Versions live in `pixi.lock`.
 | pypdf | SVS viewer: reads TAC assay names from the dataset description PDF |
 | playwright-python | Headless Chromium (`bp26.browser`) for screenshots, PDFs and UI checks |
 | tectonic | Builds the Beamer slides (`pixi run slides`); fetches TeX packages and fonts on first use |
+| matplotlib-base | PCA deck: draws the figures in `slides/pca/figures` (`bp26.pca_slides`) |
 | pypdfium2 | Renders PDF pages to PNGs (`bp26.pdf_preview`) to check slides by eye |
 | atk-1.0, at-spi2-atk, at-spi2-core, libgbm | System libraries Chromium needs that the cluster nodes lack |
 

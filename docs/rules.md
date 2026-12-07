@@ -11,6 +11,8 @@ Current conventions only. Edit in place; history lives in Git.
 - Slides use the HPI Beamer theme in `slides/hpi-template/`: `pixi run slides <deck.tex>`, check
   pages with `pixi run pdf-preview <deck.pdf>`. Reference material goes in `slides/references/`;
   gitignore what may not be redistributed.
+- Deck figures come from code (`pixi run pca-figures` for `slides/pca`), drawn at final size in
+  the theme's colours and font; numbers quoted on slides are generated macros, not typed by hand.
 
 ## Repository
 
