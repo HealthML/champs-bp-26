@@ -1,0 +1,55 @@
+\mode<presentation>
+
+\defbeamertemplate*{section in sidebar}{hpi}
+{%
+	\vbox{%
+		\vskip1ex%
+		\strut\usebeamerfont{section in sidebar}\usebeamercolor[fg]{section in sidebar}\insertsectionhead\par%
+	}%
+}
+\defbeamertemplate*{section in sidebar shaded}{hpi}
+{%
+	\vbox{%
+		\vskip1ex%
+		\strut\usebeamerfont{section in sidebar shaded}\usebeamercolor[fg]{section in sidebar shaded}\insertsectionhead\par%
+	}%
+}
+
+\defbeamertemplate*{subsection in sidebar}{hpi}
+{%
+	\vbox{%
+		\vskip0.5ex%
+		\hskip1ex\tikz{\useasboundingbox (0,0) rectangle (1ex,1ex);\fill[hpigray] (0,0.5ex) circle (0.4ex);}%
+		\strut\usebeamerfont{subsection in sidebar}\usebeamercolor[fg]{subsection in sidebar}\insertsubsectionhead\par%
+	}%
+}
+\defbeamertemplate*{subsection in sidebar shaded}{hpi}
+{%
+	\vbox{%
+		\vskip0.5ex%
+		\hskip1ex\tikz{\useasboundingbox (0,0) rectangle (1ex,1ex);\fill[hpigray] (0,0.5ex) circle (0.4ex);}%
+		\strut\usebeamerfont{subsection in sidebar shaded}\usebeamercolor[fg]{subsection in sidebar shaded}\insertsubsectionhead\par%
+	}%
+}
+
+\defbeamertemplate{sidebar right}{hpi-navigation}{
+	\begin{tikzpicture}[overlay, remember picture, shift={(current page.north west)}]
+		% sidebar position: horizontal from +0.5 next to content to right of HPI logo b, vertical as content area
+		\node[inner xsep=0, inner ysep=5pt, anchor=north west] at (29.28cm, -3.77cm) {\insertverticalnavigation{3.86cm}};
+		% For Debugging
+		% Area for sidebar
+		%\draw (29.28cm, -3.77cm) rectangle ++(3.86cm, -13.95cm);
+	\end{tikzpicture}
+}
+
+\makeatletter
+% use slide version with sidebars
+\define@key{beamerframe}{sidebar}[]{%
+	\setbeamertemplate{sidebar right}[hpi-navigation]
+
+	\newgeometry{
+		lmargin=1.25cm, rmargin=6.5cm,
+		head=0cm, foot=0cm, vmargin=0cm
+	}
+}
+\makeatother

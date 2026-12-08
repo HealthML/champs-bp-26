@@ -1,0 +1,126 @@
+% One-page A4 worksheet for the PCA session: formulas only, space to calculate.
+% Build: pixi run slides slides/pca/handout.tex
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=1.7cm, top=1.3cm, bottom=1.2cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{DejaVuSans.ttf}[
+	BoldFont = DejaVuSans-Bold.ttf,
+	ItalicFont = DejaVuSans-Oblique.ttf,
+	BoldItalicFont = DejaVuSans-BoldOblique.ttf,
+]
+\usepackage{amsmath}
+\usepackage{arevmath}
+\usepackage[italic]{mathastext}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+\definecolor{hpired}{RGB}{177,6,58}
+\definecolor{hpigray}{RGB}{90,96,101}
+
+\color{hpigray}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand{\T}{^{\top}}
+% handout-solution.tex defines \answer to show the worked steps; here they stay blank.
+\providecommand{\answer}[1]{}
+\providecommand{\grid}{figures/exercise}
+\newcommand{\step}[2]{\textcolor{hpired}{\textbf{#1\quad #2}}\quad}
+
+\begin{document}
+\raggedright
+
+{\LARGE\bfseries PCA by hand}
+
+\vspace{0.3em}
+{\color{hpired}\hrule height 1.2pt}
+\vspace{0.8em}
+
+\begin{minipage}[t]{0.58\textwidth}
+	\vspace{0pt}
+	PCA finds new axes $b_1, b_2$, sorted by spread.
+
+	\medskip
+	Axes = eigenvectors of $S$.\\
+	Spread along an axis = its eigenvalue $\lambda$.
+
+	\bigskip\bigskip
+	\textbf{Points}\quad
+	$\begin{pmatrix}1\\3\end{pmatrix},\;
+	\begin{pmatrix}3\\1\end{pmatrix},\;
+	\begin{pmatrix}5\\7\end{pmatrix},\;
+	\begin{pmatrix}7\\5\end{pmatrix}$
+
+	\bigskip
+	\textbf{Task}\quad Perform PCA. Draw $b_1$ and the $z_n$ into the grid.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\textwidth}
+	\vspace{0pt}
+	\includegraphics[width=\linewidth]{\grid}
+\end{minipage}
+
+\vspace{0.6em}
+\step{1}{Centre}
+$\mu = \dfrac{1}{N}\sum_n x_n$, \qquad $x_n \leftarrow x_n - \mu$
+\answer{$\mu = \dfrac{1}{4}\begin{pmatrix}16\\16\end{pmatrix} = \begin{pmatrix}4\\4\end{pmatrix}$,
+	\qquad centred:\;
+	$\begin{pmatrix}-3\\-1\end{pmatrix},\;
+	\begin{pmatrix}-1\\-3\end{pmatrix},\;
+	\begin{pmatrix}1\\3\end{pmatrix},\;
+	\begin{pmatrix}3\\1\end{pmatrix}$}
+
+\vfill
+\step{2}{Covariance}
+$S = \dfrac{1}{N}\sum_n x_n x_n\T$
+\answer{$x_1 x_1\T = \begin{pmatrix}-3\\-1\end{pmatrix}\begin{pmatrix}-3 & -1\end{pmatrix}
+	= \begin{pmatrix}9 & 3\\ 3 & 1\end{pmatrix}$,
+	\quad likewise
+	$\begin{pmatrix}1 & 3\\ 3 & 9\end{pmatrix},
+	\begin{pmatrix}1 & 3\\ 3 & 9\end{pmatrix},
+	\begin{pmatrix}9 & 3\\ 3 & 1\end{pmatrix}$
+
+	\medskip
+	$S = \dfrac{1}{4}\begin{pmatrix}20 & 12\\ 12 & 20\end{pmatrix}
+	= \begin{pmatrix}5 & 3\\ 3 & 5\end{pmatrix}$}
+
+\vfill
+\step{3}{Eigenvalues}
+$\det(S - \lambda I) = 0$
+
+\medskip
+\hspace{1.2em}$\det\begin{pmatrix} e & f\\ g & h \end{pmatrix} = e\,h - f\,g$,
+\qquad
+$\lambda^2 + p\,\lambda + q = 0 \;\Rightarrow\;
+\lambda_{1,2} = -\dfrac{p}{2} \pm \sqrt{\left(\dfrac{p}{2}\right)^2 - q}$
+\answer{$\det\begin{pmatrix}5-\lambda & 3\\ 3 & 5-\lambda\end{pmatrix}
+	= (5-\lambda)^2 - 9 = \lambda^2 - 10\lambda + 16 = 0$
+	\qquad $p = -10,\; q = 16$
+
+	\medskip
+	$\lambda_{1,2} = 5 \pm \sqrt{25 - 16} = 5 \pm 3$
+	\qquad $\Rightarrow\; \lambda_1 = 8,\; \lambda_2 = 2$}
+
+\vfill
+\step{4}{Eigenvectors}
+$(S - \lambda I)\,b = 0$, \qquad $b = \begin{pmatrix}u\\v\end{pmatrix}$ with length $\sqrt{u^2 + v^2} = 1$
+\answer{$\lambda_1 = 8$:\;
+	$\begin{pmatrix}-3 & 3\\ 3 & -3\end{pmatrix} b = 0 \;\Rightarrow\; u = v$
+	\;$\Rightarrow\; b_1 = \dfrac{1}{\sqrt{2}}\begin{pmatrix}1\\1\end{pmatrix}$
+
+	\medskip
+	$\lambda_2 = 2$:\;
+	$\begin{pmatrix}3 & 3\\ 3 & 3\end{pmatrix} b = 0 \;\Rightarrow\; u = -v$
+	\;$\Rightarrow\; b_2 = \dfrac{1}{\sqrt{2}}\begin{pmatrix}1\\-1\end{pmatrix}$}
+
+\vfill
+\step{5}{Project}
+$z_n = b_1\T x_n$, \qquad spread kept $= \dfrac{\lambda_1}{\lambda_1 + \lambda_2}$
+\answer{$z_1 = \dfrac{-3-1}{\sqrt{2}} = -2\sqrt{2}$, \quad
+	$z_2 = \dfrac{-1-3}{\sqrt{2}} = -2\sqrt{2}$, \quad
+	$z_3 = z_4 = \dfrac{1+3}{\sqrt{2}} = 2\sqrt{2}$
+
+	\medskip
+	spread kept $= \dfrac{8}{8+2} = 80\,\%$
+	\qquad (in the grid: $\mu + z_n b_1$ = (2, 2), (2, 2), (6, 6), (6, 6))}
+
+\vfill
+\end{document}
