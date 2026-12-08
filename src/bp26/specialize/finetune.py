@@ -143,6 +143,7 @@ def loader(dataset, batch, shuffle):
         num_workers=FT["workers"],
         drop_last=shuffle,
         in_order=False,  # one slow slide must not hold back the others
+        multiprocessing_context="fork",  # forkserver re-imports torch per worker: minutes on NFS
     )
 
 
