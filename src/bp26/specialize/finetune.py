@@ -8,6 +8,7 @@ import argparse
 import time
 import tomllib
 import zlib
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 import h5py
@@ -136,15 +137,24 @@ def cohort(limit=None):
 
 
 def loader(dataset, batch, shuffle):
-    return torch.utils.data.DataLoader(
-        dataset,
-        batch_size=batch,
-        shuffle=shuffle,
-        num_workers=FT["workers"],
-        drop_last=shuffle,
-        in_order=False,  # one slow slide must not hold back the others
-        multiprocessing_context="fork",  # forkserver re-imports torch per worker: minutes on NFS
-    )
+    """Batches read by a thread pool, in completion order: tile decoding releases the GIL, one
+    slow slide does not hold back the rest, and no worker process has to import torch."""
+    order = np.random.permutation(len(dataset)) if shuffle else np.arange(len(dataset))
+    todo, pending, items = iter(order), set(), []
+    with ThreadPoolExecutor(FT["workers"]) as pool:
+        while True:
+            while len(pending) < 4 * FT["workers"] and (i := next(todo, None)) is not None:
+                pending.add(pool.submit(dataset.__getitem__, int(i)))
+            if not pending:
+                break
+            finished, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for future in finished:
+                items.append(future.result())
+                if len(items) == batch:
+                    yield torch.utils.data.default_collate(items)
+                    items = []
+    if items and not shuffle:
+        yield torch.utils.data.default_collate(items)
 
 
 def train(encoder, head, slides, y, mask, device, run_dir, max_steps=None):
