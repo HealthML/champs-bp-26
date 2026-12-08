@@ -1,5 +1,6 @@
-"""Build every figure of the PCA deck: `pixi run pca-figures`."""
+"""Build every figure of the PCA deck: `pixi run pca-figures [config]`."""
 
+import sys
 import tomllib
 from pathlib import Path
 
@@ -12,8 +13,9 @@ def write_numbers(values, folder):
     (Path(folder) / "numbers.tex").write_text("\n".join(lines) + "\n")
 
 
-def colour_figures(sample, patches, slide, coords, folder):
-    points, first = figures_colour.patch_points(patches, slide)
+def colour_figures(sample, patches, slide, coords, config, folder):
+    per_slide = config["colour_patches_per_slide"]
+    points, first = figures_colour.patch_points(patches, slide, per_slide)
     figures_colour.cloud(points, folder)
     figures_colour.covariance(points, folder)
     figures_colour.directions(points, folder)
@@ -39,16 +41,18 @@ def patch_figures(sample, patches, slide, config, folder):
     return figures_patches.numbers(patches, slide, held_out, result, row, config)
 
 
-def main():
-    with open("configs/pca-slides.toml", "rb") as stream:
+def main(config_path):
+    with open(config_path, "rb") as stream:
         config = tomllib.load(stream)
     folder = config["figures"]
     sample = data.sample_slides(config)
     patches, slide, coords = data.image_patches(sample, config)
-    values = colour_figures(sample, patches, slide, coords, folder)
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    values = colour_figures(sample, patches, slide, coords, config, folder)
     values |= patch_figures(sample, patches, slide, config, folder)
+    values["Source"] = config["source"]
     write_numbers(values, folder)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else "configs/pca-slides.toml")

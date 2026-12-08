@@ -1,0 +1,28 @@
+# The PCA deck on CHAMPS slides, for local use only: never commit its figures or PDF.
+# Run `pixi run pca-figures configs/pca-slides-champs.toml`, then
+# `pixi run slides slides/pca/pca-champs.tex`.
+# Derived data is cached in `cache`; delete a cache file to rebuild it from the raw slides.
+viewer_config = "configs/attention-viewer.toml" # slide catalogue: liver H&E with Virchow2 features
+cache = "outputs/pca-slides"
+figures = "outputs/pca-slides/figures"
+seed = 42
+source = "our own CHAMPS liver slides"
+
+# Slide sample: the same number of liver H&E slides from every site.
+slides_per_site = 45
+
+# Image patches for the pixel PCA (book examples 10.2 and 10.4 on our slides).
+patches_per_slide = 20
+colour_patches_per_slide = 1 # patches per slide in the red-blue example
+patch_px = 64
+test_fraction = 0.1 # of cases, held out for the reconstructions
+components = [1, 10, 100, 1000]
+eigenvalues_shown = 200
+
+reconstruction_patch = 0 # which patch of each held-out example slide to rebuild
+
+# One slide for the feature map and the slide-to-features figure.
+encoder = "Virchow2"
+tissue_slide = "M96403.041 - 2025-04-28 11.37.00"
+tissue_thumbnail_px = 1600
+example_patch = 2000 # index into that slide's patch list

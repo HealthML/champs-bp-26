@@ -1,10 +1,11 @@
 % Principal Component Analysis: a 10-15 minute introduction for the bachelor project team.
 % Build:   pixi run slides slides/pca/pca.tex
-% Figures: pixi run pca-figures   (writes figures/*.pdf and figures/numbers.tex)
+% Figures: pixi run pca-figures   (public TCGA slides; see configs/pca-slides.toml)
+% pca-champs.tex builds the same deck from CHAMPS slides: local only, never commit it.
 \documentclass{beamerhpi}
 
 \title[Principal Component Analysis]{Principal Component Analysis}
-\subtitle{Seeing our slides in a few numbers}
+\subtitle{Seeing slides in a few numbers}
 \date{\today}
 \author[Ivaylo Staykov]{Ivaylo Staykov\\ \bigskip Bachelor project CHAMPS}
 \institute{Hasso Plattner Institute}
@@ -13,10 +14,12 @@
 \usepackage{amssymb}
 \usepackage{booktabs}
 
-\input{figures/numbers}
+% Folder of the figures and numbers; pca-champs.tex points it to the CHAMPS ones.
+\providecommand{\figures}{figures}
+\input{\figures/numbers}
 
 % Figures are drawn at their final size; never scale them.
-\newcommand{\fig}[1]{\includegraphics{figures/#1}}
+\newcommand{\fig}[1]{\includegraphics{\figures/#1}}
 \newcommand{\key}[1]{\textbf{#1}}
 \newcommand{\T}{^{\top}}
 
@@ -27,7 +30,7 @@
 	\quad\textperiodcentered\quad \pcaPatchCount{} patches}}
 \newcommand{\extwo}{\extag{2}{\pcaPixelDim{} numbers per patch: all pixels,
 	64 $\times$ 64 $\times$ 3 colours \quad\textperiodcentered\quad \pcaTrainPatches{} patches}}
-\newcommand{\exthree}{\extag{3}{2{,}560 numbers per patch: Virchow2 features
+\newcommand{\exthree}{\extag{3}{\pcaFeatureDim{} numbers per patch: \pcaEncoder{} features
 	\quad\textperiodcentered\quad the \pcaTissuePatches{} patches of one slide}}
 
 \begin{document}
@@ -41,7 +44,7 @@
 
 	\bigskip
 	\begin{itemize}
-		\item Nobody can look at 2{,}560 axes, and many of them say almost the same thing.
+		\item Nobody can look at \pcaFeatureDim{} axes, and many of them say almost the same thing.
 		\item \key{PCA} finds a few new axes that keep most of the information.
 	\end{itemize}
 \end{frame}
@@ -85,7 +88,7 @@
 			\medskip
 			\begin{itemize}
 				\item Diagonal: the \key{spread} (variance) of red and of blue.
-				\item \textcolor{hpired}{Off-diagonal}: do they move \key{together}? Here, strongly.
+				\item \textcolor{hpired}{Off-diagonal}: do they move \key{together}? Here, clearly.
 				\item \key{Total spread}: \pcaVarRed{} + \pcaVarBlue{} = \pcaTotalVar.
 			\end{itemize}
 		\end{column}
@@ -193,7 +196,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{Where we use it: Virchow2 features\exthree}
+\begin{frame}{Where we use it: foundation-model features\exthree}
 	\centering
 	\fig{tissue-map}
 
@@ -218,10 +221,10 @@
 			& \shortstack[r]{1st component\\keeps} & \shortstack[r]{components\\for 90\,\%}\\
 		\midrule
 		\textcolor{hpired}{\textbf{Example 1}} & average red and blue & 2 & \pcaPatchCount
-			& \pcaKeptOne\,\% & 1\\
+			& \pcaKeptOne\,\% & \pcaColourNeedNinety\\
 		\textcolor{hpired}{\textbf{Example 2}} & all pixels (64 $\times$ 64 $\times$ 3)
 			& \pcaPixelDim & \pcaTrainPatches & \pcaCapturedOne\,\% & \pcaNeedNinety\\
-		\textcolor{hpired}{\textbf{Example 3}} & Virchow2 features & 2{,}560 & \pcaTissuePatches
+		\textcolor{hpired}{\textbf{Example 3}} & \pcaEncoder{} features & \pcaFeatureDim & \pcaTissuePatches
 			& \pcaTissueKeptOne\,\% & \pcaTissueNeedNinety\\
 		\bottomrule
 	\end{tabular}
@@ -248,7 +251,7 @@
 
 	\vfill
 	{\small Based on Deisenroth, Faisal, Ong: \emph{Mathematics for Machine Learning}, chapter 10.
-	All examples use our own liver slides.}
+	All examples use \pcaSource.}
 	\vspace{1.4cm}
 \end{frame}
 

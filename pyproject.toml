@@ -35,7 +35,8 @@ attention-viewer = { cmd = "python notebooks/attention-viewer/app.py", descripti
 eda-report = { cmd = "python -m bp26.eda_report", description = "Render the EDA report PDF from both running viewers." }
 slides = { cmd = "tectonic -Z search-path=slides/hpi-template --keep-logs {{ tex }}", args = [{ arg = "tex", default = "slides/hpi-template/example.tex" }], description = "Build a Beamer deck with the HPI theme; the PDF lands next to the .tex." }
 pdf-preview = { cmd = "python -m bp26.pdf_preview {{ args }}", args = [{ arg = "args", default = "slides/hpi-template/example.pdf" }], description = "Render PDF pages to PNGs in outputs/pdf-preview/." }
-pca-figures = { cmd = "python -m bp26.pca_slides", description = "Build the figures of slides/pca from our liver slides (configs/pca-slides.toml)." }
+pca-public = { cmd = "python -m bp26.pca_slides.public", description = "Download the public TCGA-LIHC slides for slides/pca and find their tissue patches." }
+pca-figures = { cmd = "python -m bp26.pca_slides {{ config }}", args = [{ arg = "config", default = "configs/pca-slides.toml" }], description = "Build the figures of slides/pca (default: public TCGA slides)." }
 
 inference = { cmd = "python scripts/inference/predict.py", description = "Score Virchow2 bags with the stored lung/liver champion weights." }
 inference-test = { cmd = "python -m unittest discover -s tests -p test_inference.py", description = "Check checkpoint loading and inference." }

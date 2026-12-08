@@ -21,9 +21,11 @@ LIMITS = {"red": (75, 258), "blue": (60, 243)}
 HALO = [patheffects.withStroke(linewidth=3.5, foreground="white")]
 
 
-def patch_points(patches, slide):
-    """Average red and blue of the first patch of every slide, and those patches' indices."""
-    first = np.array([np.flatnonzero(slide == index)[0] for index in np.unique(slide)])
+def patch_points(patches, slide, per_slide=1):
+    """Average red and blue of the first patches of every slide, and those patches' indices."""
+    first = np.concatenate(
+        [np.flatnonzero(slide == index)[:per_slide] for index in np.unique(slide)]
+    )
     means = patches[first].reshape(len(first), -1, 3).mean(axis=1)
     return means[:, [0, 2]], first
 
@@ -294,12 +296,12 @@ def new_axes(axis, points):
             fontsize=18,
         )
         axis.text(
-            0.97,
-            0.19 - 0.1 * row,
+            0.03,
+            0.95 - 0.1 * row,
             f"{name} keeps {kept:.0%}",
             color=colour,
             transform=axis.transAxes,
-            ha="right",
+            va="top",
         )
     frame(axis)
 
@@ -399,6 +401,7 @@ def numbers(points):
         "EigTwo": f"{values[1]:.0f}",
         "TotalVar": f"{values.sum():,.0f}".replace(",", "{,}"),
         "KeptOne": f"{100 * values[0] / values.sum():.0f}",
+        "ColourNeedNinety": "1" if values[0] / values.sum() >= 0.9 else "2",
         "LostOne": f"{100 * values[1] / values.sum():.0f}",
         "BOneRed": f"{basis[0, 0]:.2f}",
         "BOneBlue": f"{basis[0, 1]:.2f}",

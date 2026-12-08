@@ -1,15 +1,23 @@
-# Figures for slides/pca. Run with `pixi run pca-figures`, then `pixi run slides slides/pca/pca.tex`.
-# Derived data is cached in `cache`; delete a cache file to rebuild it from the raw slides.
-viewer_config = "configs/attention-viewer.toml" # slide catalogue: liver H&E with Virchow2 features
-cache = "outputs/pca-slides"
+# Figures for slides/pca from public TCGA-LIHC liver slides; the only deck version that may be
+# committed. Order: `pixi run pca-public` (download, tissue grid), the Midnight features on a GPU
+# (see src/bp26/pca_slides/public_features.py), then `pixi run pca-figures`.
+cache = "outputs/pca-slides-public"
 figures = "slides/pca/figures"
 seed = 42
+source = "public TCGA-LIHC liver slides (NCI Genomic Data Commons, open access)"
 
-# Slide sample: the same number of liver H&E slides from every site.
-slides_per_site = 45
+# Slide sample: the same number of open-access diagnostic slides from the largest source sites.
+gdc_project = "TCGA-LIHC"
+sites = 8
+slides_per_site = 6
+max_slide_mb = 1500
+patch_size_px = 224 # patches of 224 x 224 pixels at 0.5 micrometres per pixel (20x), as ours
+patch_mpp = 0.5
+min_tissue = 0.5 # fraction of a patch that must be tissue
 
-# Image patches for the pixel PCA (book examples 10.2 and 10.4 on our slides).
-patches_per_slide = 20
+# Image patches for the pixel PCA (book examples 10.2 and 10.4).
+patches_per_slide = 150
+colour_patches_per_slide = 8 # patches per slide in the red-blue example
 patch_px = 64
 test_fraction = 0.1 # of cases, held out for the reconstructions
 components = [1, 10, 100, 1000]
@@ -17,7 +25,9 @@ eigenvalues_shown = 200
 
 reconstruction_patch = 0 # which patch of each held-out example slide to rebuild
 
-# One slide for the Virchow2 feature map and the slide-to-features figure.
-tissue_slide = "M96403.041 - 2025-04-28 11.37.00"
+# One slide for the feature map and the slide-to-features figure.
+encoder = "Midnight"
+encoder_model = "kaiko-ai/midnight"
+tissue_slide = "TCGA-2Y-A9GS-01Z-00-DX1.75C5CEF1-6C8B-42FF-82F6-9A05621E9A80"
 tissue_thumbnail_px = 1600
 example_patch = 2000 # index into that slide's patch list

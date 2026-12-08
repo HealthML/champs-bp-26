@@ -102,7 +102,7 @@ def held_out_cases(sample, config):
 
 
 def slide_features(row):
-    """Virchow2 patch features of one slide, with each patch's column and row on the patch grid."""
+    """Patch features of one slide, with each patch's column and row on the patch grid."""
     with h5py.File(row.path, "r") as handle:
         features = handle["features"][:].astype(np.float64)
         attributes = handle["coords"].attrs

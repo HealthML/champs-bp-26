@@ -1,4 +1,4 @@
-"""High-dimensional figures: PCA on patch pixels and on one slide's Virchow2 features."""
+"""High-dimensional figures: PCA on patch pixels and on one slide's foundation-model features."""
 
 from pathlib import Path
 
@@ -75,14 +75,15 @@ def spectrum(pca_result, config, folder):
     axes[0].set_ylabel("eigenvalue (log scale)")
     axes[0].set_title("one huge eigenvalue, then a long tail", pad=12)
     axes[0].grid(axis="y", color=LIGHT_GRAY, linewidth=0.8)
-    axes[1].plot(np.arange(1, most + 1), captured[:most], color=RED, linewidth=2.2)
-    axes[1].set_xlim(0, most)
+    needed = int(np.searchsorted(captured, 90) + 1)
+    reach = max(most, -(-needed // 200) * 200)
+    axes[1].plot(np.arange(1, reach + 1), captured[:reach], color=RED, linewidth=2.2)
+    axes[1].set_xlim(0, reach)
     axes[1].set_ylim(0, 100)
     axes[1].set_xlabel("number of principal components")
     axes[1].set_ylabel("spread kept (%)")
     axes[1].set_title("spread kept by the first components", pad=12)
-    needed = int(np.searchsorted(captured, 90) + 1)
-    marks = [(1, captured[0], "1 component"), (needed, 90, f"{needed} components")]
+    marks = [(1, captured[0], "1 component"), (needed, 90, f"{needed:,} components")]
     for count, share, label in marks:
         axes[1].plot([count, count, 0], [0, share, share], color=GRAY, linewidth=1, linestyle=":")
         axes[1].scatter(count, share, s=50, color=RED, zorder=4, clip_on=False)
@@ -156,7 +157,7 @@ def typical_patches(codes, seed, groups=4):
 
 
 def tissue_map(row, config, folder):
-    """A slide, its Virchow2 features as three PCA colours, and one patch per colour extreme."""
+    """A slide, its patch features as three PCA colours, and one typical patch per colour."""
     features, cells, shape = data.slide_features(row)
     corners, edge = data.patch_grid(row)
     mean, _, basis = pca.fit(features)
@@ -166,7 +167,7 @@ def tissue_map(row, config, folder):
     grid = np.ones((*shape, 3))
     grid[cells[:, 1], cells[:, 0]] = colours
     examples = typical_patches(codes, config["seed"])
-    panel = 11.8
+    panel = min(11.8, 9.0 * (right - left) / (bottom - top))
     height = panel * (bottom - top) / (right - left)
     side = (height - 0.75) / len(examples)
     width = 2 * panel + 0.5 + 1.0 + side
@@ -207,7 +208,7 @@ def tissue_map(row, config, folder):
 
 
 def pipeline(row, config, folder):
-    """From a slide to a patch to its 2,560 Virchow2 features."""
+    """From a slide to a patch to its feature vector."""
     features, cells, shape = data.slide_features(row)
     corners, edge = data.patch_grid(row)
     index = config["example_patch"]
@@ -238,7 +239,7 @@ def pipeline(row, config, folder):
     third = fig.add_axes([0.775, 0.2, 0.225, panel])
     vector = features[index]
     limit = np.percentile(np.abs(vector), 99)
-    third.imshow(vector.reshape(40, 64), cmap=DIVERGING, vmin=-limit, vmax=limit, aspect="auto")
+    third.imshow(vector.reshape(-1, 64), cmap=DIVERGING, vmin=-limit, vmax=limit, aspect="auto")
     bare(first)
     bare(third)
     for start, end in [(0.375, 0.43), (0.705, 0.76)]:
@@ -253,11 +254,11 @@ def pipeline(row, config, folder):
                 linewidth=2.4,
             )
         )
-    fig.text(0.7325, 0.655, "Virchow2", ha="center", fontsize=14)
+    fig.text(0.7325, 0.655, config["encoder"], ha="center", fontsize=14)
     captions = [
         (0.18, f"one slide\n{len(features):,} patches"),
         (0.445 + panel_width / 2, "one patch\n224 × 224 pixels × 3 colours"),
-        (0.8875, "its features\n2,560 numbers"),
+        (0.8875, f"its features\n{len(vector):,} numbers"),
     ]
     for position, caption in captions:
         fig.text(position, 0.085, caption, ha="center", va="center", fontsize=15, linespacing=1.4)
@@ -280,7 +281,9 @@ def numbers(patches, slide, held_out, pca_result, row, config):
         "TrainPatches": f"{(~held_out).sum():,}".replace(",", "{,}"),
         "TrainSlides": f"{len(np.unique(slide[~held_out]))}",
         "NeedHalf": f"{np.searchsorted(captured, 50) + 1}",
-        "NeedNinety": f"{np.searchsorted(captured, 90) + 1}",
+        "NeedNinety": f"{np.searchsorted(captured, 90) + 1:,}".replace(",", "{,}"),
+        "Encoder": config["encoder"],
+        "FeatureDim": f"{features.shape[1]:,}".replace(",", "{,}"),
         "TissuePatches": f"{len(features):,}".replace(",", "{,}"),
         "TissueKept": f"{100 * feature_values[:3].sum() / feature_values.sum():.0f}",
         "TissueKeptOne": f"{100 * feature_values[0] / feature_values.sum():.0f}",
