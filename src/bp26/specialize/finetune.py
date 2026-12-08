@@ -42,15 +42,17 @@ class LoRA(nn.Module):
 
 
 class Encoder(nn.Module):
-    """ViT with LoRA on every attention query and value; embedding = [CLS, mean patch token]."""
+    """ViT with LoRA on the attention query and value of its last blocks; embedding = [CLS, mean
+    patch token]. Earlier blocks stay frozen, so the backward pass stops at the first tuned block."""
 
-    def __init__(self, name: str, rank: int):
+    def __init__(self, name: str, rank: int, blocks: int):
         super().__init__()
         self.vit = AutoModel.from_pretrained(name)
         self.vit.requires_grad_(False)
         targets = [
             (parent, child)
-            for parent in self.vit.modules()
+            for block in self.vit.encoder.layer[-blocks:]
+            for parent in block.modules()
             for child, module in parent.named_children()
             if child in ("query", "value", "q_proj", "v_proj") and isinstance(module, nn.Linear)
         ]
@@ -86,8 +88,12 @@ class SlideTiles(torch.utils.data.Dataset):
         pick = rng.choice(len(coords), K, replace=len(coords) < K)
         pick = np.random.permutation(pick)[: self.n_tiles] if self.train else pick[: self.n_tiles]
         slide = openslide.OpenSlide(row.wsi)
+        level = slide.get_best_level_for_downsample(size / 224 + 0.01)  # fewer pixels to decode
+        side = round(size / slide.level_downsamples[level])
         tiles = [
-            slide.read_region((int(x), int(y)), 0, (size, size)).convert("RGB").resize((224, 224))
+            slide.read_region((int(x), int(y)), level, (side, side))
+            .convert("RGB")
+            .resize((224, 224))
             for x, y in coords[pick]
         ]
         slide.close()
@@ -131,7 +137,12 @@ def cohort(limit=None):
 
 def loader(dataset, batch, shuffle):
     return torch.utils.data.DataLoader(
-        dataset, batch_size=batch, shuffle=shuffle, num_workers=FT["workers"], drop_last=shuffle
+        dataset,
+        batch_size=batch,
+        shuffle=shuffle,
+        num_workers=FT["workers"],
+        drop_last=shuffle,
+        in_order=False,  # one slow slide must not hold back the others
     )
 
 
@@ -168,7 +179,7 @@ def train(encoder, head, slides, y, mask, device, run_dir, max_steps=None):
                     f"step {step}/{steps} loss {loss.item():.4f} {time.time() - start:.0f}s",
                     flush=True,
                 )
-            if max_steps and step >= max_steps:
+            if (max_steps and step >= max_steps) or time.time() - start > 60 * FT["train_minutes"]:
                 break
         scores, truth, kept = [], [], []
         encoder.eval(), head.eval()
@@ -190,7 +201,7 @@ def train(encoder, head, slides, y, mask, device, run_dir, max_steps=None):
                 {"lora": state, "head": head.state_dict(), "val": auc, "epoch": epoch},
                 run_dir / "lora.pt",
             )
-        if max_steps:
+        if max_steps or time.time() - start > 60 * FT["train_minutes"]:
             break
 
 
@@ -250,7 +261,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     slides, y, mask = cohort(args.smoke or None)
     print(f"{tag} on {device}: {slides.split.value_counts().to_dict()}", flush=True)
-    encoder = Encoder(FT["model"], FT["rank"]).to(device)
+    encoder = Encoder(FT["model"], FT["rank"], FT["lora_blocks"]).to(device)
     if device.type == "cuda":
         encoder.vit.gradient_checkpointing_enable()
     head = Attention(encoder.dim, y.shape[1]).to(device)

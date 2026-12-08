@@ -10,7 +10,16 @@ import torch
 from torch import nn
 
 from bp26.specialize.cache_tiles import STATS, open_cache
-from bp26.specialize.probe import CFG, evaluate, fit_linear, folds, macro_auc, record, standardise
+from bp26.specialize.probe import (
+    CFG,
+    OUT,
+    evaluate,
+    fit_linear,
+    folds,
+    macro_auc,
+    record,
+    standardise,
+)
 
 
 class Attention(nn.Module):
@@ -167,6 +176,12 @@ def run_attention(name, args):
     )
     if student:
         record(f"{name}_distilled_linear", pd.concat(student), {"name": f"{name}_distilled_linear"})
+    if args.save:  # per-fold embeddings of every cohort slide, for later analyses
+        target = OUT / "embeddings" / name
+        target.mkdir(parents=True, exist_ok=True)
+        slides.to_csv(target / "slides.csv", index=False)
+        for (organ, design, k), emb in embeddings.items():
+            np.save(target / f"{organ}_{design}_fold{k}.npy", emb)
     evaluate(
         f"{name}_embedding",
         list(slides.slide_id),
@@ -300,6 +315,7 @@ if __name__ == "__main__":
     parser.add_argument("--distill", action="store_true")
     parser.add_argument("--within-site", action="store_true")
     parser.add_argument("--only-fold", type=int, default=None)
+    parser.add_argument("--save", action="store_true")
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
