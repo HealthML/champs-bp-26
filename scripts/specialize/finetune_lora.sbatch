@@ -15,4 +15,4 @@
 set -euo pipefail
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 nvidia-smi
-pixi run --frozen -e finetune-gpu python -m bp26.specialize.finetune "$@"
+~/.pixi/bin/pixi run --frozen -e finetune-gpu python -m bp26.specialize.finetune "$@"
