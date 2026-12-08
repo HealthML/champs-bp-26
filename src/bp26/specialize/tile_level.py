@@ -51,7 +51,11 @@ def masked_bce(logits, y, mask):
 
 @cache
 def load(encoder):
-    """Cache in memory: slide frame, tile sample (float16 tensor), full-slide mean embedding."""
+    """Cache in memory: slide frame, tile sample (float16 tensor), full-slide mean embedding.
+    A path to an .npy file (slides x tiles x dim, rows as in the Virchow2 cache) also works."""
+    if encoder.endswith(".npy"):
+        tiles = torch.from_numpy(np.load(encoder))
+        return open_cache("virchow2")[0], tiles, tiles.float().mean(1).numpy()
     slides, tile_map, stats, _ = open_cache(encoder)
     return slides, torch.from_numpy(np.array(tile_map)), np.array(stats[:, 0])
 
@@ -125,7 +129,7 @@ def run_attention(name, args):
                     y[s], m[s] = y[s][:, keep], m[s][:, keep]
                 site = pd.factorize(parts["train"].site + parts["train"].slide_source)[0]
                 model, val, epochs = train_attention(
-                    tiles, rows, y, m, site, keep, args, CFG["seed"] + k
+                    tiles, rows, y, m, site, keep, args, CFG["seed"] + args.seed_offset + k
                 )
                 if args.labels:
                     model.head.weight.data, model.head.bias.data = (
@@ -270,7 +274,9 @@ def run_contrast(name, args):
                 part = frame[frame.slide_id.isin(row_of) & (frame.split == "train")]
                 rows = [row_of[i] for i in part.slide_id]
                 groups = (part.site + part.slide_source).to_numpy() if args.within_site else None
-                model, loss = train_contrast(tiles, rows, groups, args, CFG["seed"] + k)
+                model, loss = train_contrast(
+                    tiles, rows, groups, args, CFG["seed"] + args.seed_offset + k
+                )
                 embeddings[organ, design, k] = embed_all(model, tiles).numpy()
                 print(
                     f"{name} {organ} {design} fold {k}: loss {loss:.3f}, {time.time() - start:.0f}s",
@@ -316,6 +322,7 @@ if __name__ == "__main__":
     parser.add_argument("--within-site", action="store_true")
     parser.add_argument("--only-fold", type=int, default=None)
     parser.add_argument("--save", action="store_true")
+    parser.add_argument("--seed-offset", type=int, default=0)
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
     torch.set_num_threads(args.threads)

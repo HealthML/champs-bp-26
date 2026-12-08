@@ -25,6 +25,32 @@ from bp26.specialize.tile_level import Attention, masked_bce
 
 FT = tomllib.loads(Path("configs/specialize/finetune.toml").read_text())
 K = CFG["tiles_per_slide"]
+IMAGENET = {"mean": (0.485, 0.456, 0.406), "std": (0.229, 0.224, 0.225)}
+# Per model: pixel normalisation, register tokens to skip, embedding rule; for timm models the
+# architecture and arguments of the model card. Hugging Face names without "timm" load with
+# transformers. The gated models need a token whose account accepted their terms.
+PRESETS = {
+    "kaiko-ai/midnight": {
+        "mean": (0.5, 0.5, 0.5),
+        "std": (0.5, 0.5, 0.5),
+        "skip": 0,
+        "embed": "cls+mean",
+    },
+    "hf-hub:bioptimus/H-optimus-0": {
+        "mean": (0.707223, 0.578729, 0.703617),
+        "std": (0.211883, 0.230117, 0.177517),
+        "skip": 4,
+        "embed": "cls",
+        "timm": {"init_values": 1e-5, "dynamic_img_size": False},
+        "arch": ("vit_giant_patch14_reg4_dinov2", {"img_size": 224, "init_values": 1e-5}),
+    },
+    "hf-hub:paige-ai/Virchow2": {
+        **IMAGENET,
+        "skip": 4,
+        "embed": "cls+mean",
+        "timm": {"mlp_layer": "SwiGLUPacked", "act_layer": "SiLU"},
+    },
+}
 
 
 class LoRA(nn.Module):
@@ -43,33 +69,62 @@ class LoRA(nn.Module):
 
 
 class Encoder(nn.Module):
-    """ViT with LoRA on the attention query and value of its last blocks; embedding = [CLS, mean
-    patch token]. Earlier blocks stay frozen, so the backward pass stops at the first tuned block."""
+    """ViT with LoRA on the attention projections of its last blocks. Earlier blocks stay frozen,
+    so the backward pass stops at the first tuned block."""
 
-    def __init__(self, name: str, rank: int, blocks: int):
+    def __init__(self, name: str, rank: int, blocks: int, pretrained: bool = True):
         super().__init__()
-        self.vit = AutoModel.from_pretrained(name)
+        self.preset = PRESETS[name]
+        self.timm = "timm" in self.preset
+        if self.timm:
+            import timm
+
+            kwargs = dict(self.preset["timm"])
+            if "mlp_layer" in kwargs:
+                kwargs |= {"mlp_layer": timm.layers.SwiGLUPacked, "act_layer": nn.SiLU}
+            if pretrained:
+                self.vit = timm.create_model(name, pretrained=True, **kwargs)
+            else:  # same architecture with random weights, for smoke tests without a token
+                self.vit = timm.create_model(self.preset["arch"][0], **self.preset["arch"][1])
+            layers, width = self.vit.blocks, self.vit.embed_dim
+        else:
+            self.vit = AutoModel.from_pretrained(name)
+            layers, width = self.vit.encoder.layer, self.vit.config.hidden_size
         self.vit.requires_grad_(False)
         targets = [
             (parent, child)
-            for block in self.vit.encoder.layer[-blocks:]
+            for block in layers[-blocks:]
             for parent in block.modules()
             for child, module in parent.named_children()
-            if child in ("query", "value", "q_proj", "v_proj") and isinstance(module, nn.Linear)
+            if child in ("query", "value", "q_proj", "v_proj", "qkv")
+            and isinstance(module, nn.Linear)
         ]
-        assert targets, "no attention query/value layers found"
+        assert targets, "no attention projection layers found"
         for parent, child in targets:
             setattr(parent, child, LoRA(getattr(parent, child), rank))
-        self.dim = 2 * self.vit.config.hidden_size
+        self.dim = width * (2 if self.preset["embed"] == "cls+mean" else 1)
 
     def use_lora(self, enabled: bool):
         for module in self.modules():
             if isinstance(module, LoRA):
                 module.enabled = enabled
 
+    def checkpoint_activations(self):
+        """Trade a second forward pass for memory during training."""
+        if self.timm:
+            self.vit.set_grad_checkpointing(True)
+        else:
+            self.vit.gradient_checkpointing_enable()
+
     def forward(self, pixels):
-        tokens = self.vit(pixel_values=pixels).last_hidden_state
-        return torch.cat([tokens[:, 0], tokens[:, 1:].mean(1)], dim=-1)
+        if self.timm:
+            tokens = self.vit.forward_features(pixels)
+        else:
+            tokens = self.vit(pixel_values=pixels).last_hidden_state
+        patches = tokens[:, 1 + self.preset["skip"] :]
+        if self.preset["embed"] == "cls":
+            return tokens[:, 0]
+        return torch.cat([tokens[:, 0], patches.mean(1)], dim=-1)
 
 
 class SlideTiles(torch.utils.data.Dataset):
@@ -99,7 +154,10 @@ class SlideTiles(torch.utils.data.Dataset):
         ]
         slide.close()
         x = torch.from_numpy(np.stack([np.asarray(t) for t in tiles])).permute(0, 3, 1, 2).float()
-        x = (x / 255 - 0.5) / 0.5
+        preset = PRESETS[FT["model"]]
+        x = (x / 255 - torch.tensor(preset["mean"]).view(3, 1, 1)) / torch.tensor(
+            preset["std"]
+        ).view(3, 1, 1)
         if self.train:  # flips, quarter turns, mild brightness and contrast jitter
             x = torch.rot90(x, int(torch.randint(4, ())), (2, 3))
             x = x.flip(3) if torch.rand(()) < 0.5 else x
@@ -263,18 +321,22 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", type=int, default=0, help="slides per split and organ; 2 steps")
     parser.add_argument("--steps", nargs="+", default=["train", "embed", "score"])
+    parser.add_argument("--fold", type=int, default=FT["fold"])
+    parser.add_argument("--model", default=FT["model"], choices=list(PRESETS))
+    parser.add_argument("--random-init", action="store_true", help="smoke test without weights")
     args = parser.parse_args()
+    FT.update(fold=args.fold, model=args.model)
     if args.smoke:
         FT.update(tiles_per_slide=2, slides_per_step=2, eval_tiles=2, workers=2, epochs=1)
-    tag = FT["model"].split("/")[-1] + f"_lora{FT['rank']}"
+    tag = FT["model"].split("/")[-1].lower() + f"_lora{FT['rank']}"
     run_dir = OUT / "finetune" / (tag + ("_smoke" if args.smoke else f"_fold{FT['fold']}"))
     run_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     slides, y, mask = cohort(args.smoke or None)
     print(f"{tag} on {device}: {slides.split.value_counts().to_dict()}", flush=True)
-    encoder = Encoder(FT["model"], FT["rank"], FT["lora_blocks"]).to(device)
+    encoder = Encoder(FT["model"], FT["rank"], FT["lora_blocks"], not args.random_init).to(device)
     if device.type == "cuda":
-        encoder.vit.gradient_checkpointing_enable()
+        encoder.checkpoint_activations()
     head = Attention(encoder.dim, y.shape[1]).to(device)
     trainable = sum(p.numel() for p in encoder.parameters() if p.requires_grad)
     print(
