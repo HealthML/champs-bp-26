@@ -90,5 +90,22 @@ numpy = ">=2,<3"
 pandas = ">=3,<4"
 h5py = ">=3,<4"
 
+# Encoder fine-tuning on a GPU (bp26.specialize.finetune).
+[tool.pixi.feature.finetune-gpu.system-requirements]
+cuda = "12"
+
+[tool.pixi.feature.finetune-gpu.dependencies]
+python = "3.14.*"
+pytorch-gpu = ">=2.10"
+cuda-version = "12.*"
+numpy = ">=2,<3"
+pandas = ">=3,<4"
+h5py = ">=3,<4"
+openslide-python = ">=1.4.6,<2"
+pillow = ">=12,<13"
+scikit-learn = ">=1.9,<2"
+transformers = ">=5,<6"
+
 [tool.pixi.environments]
 pooling-gpu = { features = ["pooling-gpu"], no-default-feature = true }
+finetune-gpu = { features = ["finetune-gpu"], no-default-feature = true }

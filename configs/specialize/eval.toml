@@ -1,0 +1,13 @@
+# Fixed evaluation for specialised embeddings (bp26.specialize). Last year's case-level folds.
+artifacts = "/sc/projects/sci-lippert/champs/models/findings_v45/artifacts"
+feature_index = "/sc/projects/sci-lippert/champs/manifest/feature_index.csv"
+meanpool_virchow2 = "/sc/projects/sci-lippert/champs/embeddings/virchow2_meanpool/slides.h5"
+out_dir = "outputs/specialize"
+variant = "elig"
+l2_grid = [0.003, 0.01, 0.03, 0.1, 0.3, 1.0]
+seed = 42
+tiles_per_slide = 128
+
+[findings]
+lung = ["bronchopneumonia", "hyaline_membranes", "aspiration_squames", "aspiration_meconium", "pneumonitis"]
+liver = ["steatosis", "hemozoin_pigment"]

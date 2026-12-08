@@ -1,0 +1,13 @@
+# Encoder fine-tuning with LoRA on CHAMPS tiles (bp26.specialize.finetune). One GPU.
+model = "kaiko-ai/midnight"     # MIT licence, not gated; any Hugging Face DINOv2-layout ViT works
+data_root = "/sc/projects/sci-lippert/champs"
+coords_encoder = "virchow2"     # tile coordinates and the cached tile sample come from this run
+fold = 0                        # tuned on this fold's training split, scored on its test split
+rank = 16
+tiles_per_slide = 16
+slides_per_step = 4
+epochs = 3
+lr_lora = 1e-4
+lr_head = 1e-3
+eval_tiles = 64
+workers = 12

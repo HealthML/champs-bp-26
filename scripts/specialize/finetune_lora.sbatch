@@ -1,0 +1,18 @@
+#!/bin/bash
+#SBATCH --job-name=finetune-lora
+#SBATCH --account=sci-lippert-bp2026cl1
+#SBATCH --partition=pot-hpi-gpu-batch
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --gres=gpu:a100:1
+#SBATCH --cpus-per-task=14
+#SBATCH --mem=64G
+#SBATCH --time=08:00:00
+#SBATCH --output=logs/%x-%j.out
+
+# Supervised LoRA fine-tuning of a pathology encoder on CHAMPS tiles, then re-embedding and the
+# fixed linear-probe evaluation (configs/specialize/finetune.toml). Submit from the repo root.
+set -euo pipefail
+export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
+nvidia-smi
+pixi run --frozen -e finetune-gpu python -m bp26.specialize.finetune "$@"
