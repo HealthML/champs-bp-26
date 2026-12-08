@@ -183,7 +183,7 @@
 			\vspace{1.4cm}
 			\begin{itemize}
 				\item Patches PCA has \key{never seen}.
-				\item Keep $M$ numbers per patch, colour included, then rebuild:
+				\item Keep $M$ numbers per patch, then rebuild:
 					$\tilde{x} = \mu + B\,z$.
 				\item 1{,}000 numbers are \pcaThousandShare\,\% of the original \pcaPixelDim.
 				\item Few numbers: blurry and generic. More: sharper.
@@ -199,9 +199,10 @@
 
 	\smallskip
 	\begin{itemize}
-		\item Each patch is described by its 2{,}560 Virchow2 features. We keep the first
-			3 components (\pcaTissueKept\,\% of the spread) and show them as red, green, blue.
-		\item Similar tissue gets a similar colour, \key{without any label}.
+		\item \key{One} PCA on all \pcaTissuePatches{} patches of this slide together.
+			Each patch gets 3 numbers $z_1, z_2, z_3$.
+		\item They set its colour ($z_1$ red, $z_2$ green, $z_3$ blue):
+			\key{same colour = similar features}. Examples are framed in their map colour.
 	\end{itemize}
 \end{frame}
 
@@ -304,24 +305,23 @@
 	\end{columns}
 \end{frame}
 
-\begin{frame}{Backup: why the eigenvector is the best direction\exone}
+\begin{frame}{Backup: what are the eigenvectors of $S$?\exone}
 	\begin{columns}[T]
-		\begin{column}{0.46\textwidth}
-			\fig{turning}
+		\begin{column}{0.43\textwidth}
+			\fig{cloud-axes}
 		\end{column}
-		\begin{column}{0.52\textwidth}
-			\begin{enumerate}
-				\item Try every direction $b$: the spread kept peaks at $b_1$ and is
-					smallest at $b_2$.
-				\item Along an eigenvector the spread is its eigenvalue:
-					$b_1\T S\,b_1 = b_1\T(\lambda_1 b_1) = \lambda_1$.
-				\item Any other direction mixes the two ($\theta$ = angle to $b_1$):
-					$b = \cos\theta\; b_1 + \sin\theta\; b_2$.
-				\item Its spread mixes the eigenvalues the same way:
-					$b\T S\,b = \lambda_1\cos^2\theta + \lambda_2\sin^2\theta$.
-				\item $\cos^2\theta + \sin^2\theta = 1$, so this lies between $\lambda_2$ and
-					$\lambda_1$. It reaches $\lambda_1$ only for $b = b_1$.
-			\end{enumerate}
+		\begin{column}{0.55\textwidth}
+			\vspace{1.2cm}
+			\begin{itemize}
+				\setlength{\itemsep}{0.5cm}
+				\item The cloud is an ellipse. Its \key{two axes} are the eigenvectors of $S$.
+				\item The long axis $b_1$ is the direction of \key{largest spread},
+					the short axis $b_2$ of smallest.
+				\item The \key{eigenvalue} is the spread along its axis:
+					$\lambda_1 = \pcaEigOne$, $\lambda_2 = \pcaEigTwo$.
+				\item Together they are the total spread:
+					\pcaEigOne{} + \pcaEigTwo{} = \pcaTotalVar.
+			\end{itemize}
 		\end{column}
 	\end{columns}
 \end{frame}

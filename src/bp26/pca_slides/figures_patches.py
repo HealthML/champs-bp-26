@@ -166,7 +166,7 @@ def tissue_map(row, config, folder):
     grid = np.ones((*shape, 3))
     grid[cells[:, 1], cells[:, 0]] = colours
     examples = typical_patches(codes, config["seed"])
-    panel = 12.4
+    panel = 11.8
     height = panel * (bottom - top) / (right - left)
     side = (height - 0.75) / len(examples)
     width = 2 * panel + 0.5 + 1.0 + side
@@ -180,9 +180,17 @@ def tissue_map(row, config, folder):
     first.set_title("one slide", pad=10)
     second = fig.add_axes([(panel + 0.5) / width, low, panel / width, tall])
     second.imshow(grid[top:bottom, left:right], interpolation="nearest")
-    second.set_title("its patches, coloured by 3 principal components", pad=10)
+    second.set_title("its patches, coloured by PCA", pad=10)
     bare(first)
     bare(second)
+    fig.text(
+        (2 * panel + 1.5 + side / 2) / width,
+        (height + 0.55) / (height + band),
+        "examples",
+        ha="center",
+        va="center",
+        fontsize=12,
+    )
     for position, index in enumerate(examples):
         bottom_edge = low + (len(examples) - 1 - position) * (side + 0.25) / (height + band)
         axis = fig.add_axes(

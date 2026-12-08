@@ -326,38 +326,32 @@ def meaning(points, first, sample, slide, coords, folder, count=6):
     return save(fig, folder, "meaning")
 
 
-def turning(points, folder):
-    """Spread kept by every direction b: the curve peaks at b1 and bottoms out at b2."""
+def cloud_axes(points, folder):
+    """The cloud as an ellipse: its two axes are the eigenvectors, their spread the eigenvalues."""
     mean, values, basis = fit(points)
-    matrix = np.cov(points.T, bias=True)
-    angles = np.linspace(0, 180, 361)
-    unit = np.stack([np.cos(np.radians(angles)), np.sin(np.radians(angles))], axis=1)
-    kept = 100 * np.einsum("ij,jk,ik->i", unit, matrix, unit) / values.sum()
-    fig, axis = figure(14.2, 10.2)
-    axis.plot(angles, kept, color=BLUE, linewidth=2.4)
-    marks = [
-        (basis[0], "$b_1$", RED, (0, -36)),
-        (np.array([1.0, 0.0]), "red axis", GRAY, (12, -20)),
-        (basis[1], "$b_2$", GRAY, (0, 24)),
-    ]
-    for direction, name, colour, offset in marks:
-        angle = np.degrees(np.arctan2(direction[1], direction[0])) % 180
-        share = 100 * direction @ matrix @ direction / values.sum()
-        axis.scatter(angle, share, s=70, color=colour, zorder=4, clip_on=False)
-        axis.annotate(
-            f"{name}: {share:.0f} %",
-            (angle, share),
-            xytext=offset,
+    fig, axis = figure(13, 12.2)
+    dots(axis, points, faint=True, size=20)
+    angle = np.degrees(np.arctan2(basis[0, 1], basis[0, 0]))
+    width, height = 4 * np.sqrt(values)
+    axis.add_patch(
+        Ellipse(mean, width, height, angle=angle, fill=False, edgecolor=GRAY, linewidth=1.6)
+    )
+    labels = [(RED, "$b_1$", (-205, -8)), (ORANGE, "$b_2$", (10, -30))]
+    for vector, value, (colour, name, shift) in zip(basis, values, labels, strict=True):
+        tip = mean + 2 * np.sqrt(value) * vector
+        arrow = {"arrowstyle": "-|>", "color": colour, "linewidth": 3, "shrinkA": 0, "shrinkB": 0}
+        axis.annotate("", tip, mean, arrowprops=arrow, zorder=5)
+        label = axis.annotate(
+            f"{name}:  spread {value:,.0f}",
+            tip,
+            xytext=shift,
             textcoords="offset points",
             color=colour,
-            ha="center" if offset[0] == 0 else "left",
+            fontsize=17,
         )
-    axis.set_xlim(0, 180)
-    axis.set_ylim(0, 100)
-    axis.set_xticks([0, 45, 90, 135, 180])
-    axis.set_xlabel("direction $b$: angle to the red axis (degrees)")
-    axis.set_ylabel("spread kept (%)")
-    return save(fig, folder, "turning")
+        label.set_path_effects(HALO)
+    frame(axis)
+    return save(fig, folder, "cloud-axes")
 
 
 def exercise(folder, solved=False):

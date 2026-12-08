@@ -1,7 +1,7 @@
-% One-page A4 handout for the PCA session: key facts, every formula needed, and the exercise.
+% One-page A4 worksheet for the PCA session: formulas only, space to calculate.
 % Build: pixi run slides slides/pca/handout.tex
-\documentclass[a4paper,10pt]{article}
-\usepackage[margin=1.6cm, top=1.2cm, bottom=1.0cm]{geometry}
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=1.7cm, top=1.3cm, bottom=1.2cm]{geometry}
 \usepackage{fontspec}
 \setmainfont{DejaVuSans.ttf}[
 	BoldFont = DejaVuSans-Bold.ttf,
@@ -13,120 +13,70 @@
 \usepackage[italic]{mathastext}
 \usepackage{xcolor}
 \usepackage{graphicx}
-\usepackage{enumitem}
-\usepackage{multicol}
 
 \definecolor{hpired}{RGB}{177,6,58}
 \definecolor{hpigray}{RGB}{90,96,101}
-\definecolor{hpilightgray}{RGB}{221,223,224}
 
 \color{hpigray}
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.35em}
-\setlist{leftmargin=1.3em, itemsep=0.2em, topsep=0.25em, parsep=0pt}
 \newcommand{\T}{^{\top}}
-\newcommand{\head}[1]{\vspace{0.55em}{\large\bfseries\textcolor{hpired}{#1}}\par\vspace{0.1em}}
-\newcommand{\key}[1]{\textbf{#1}}
+\newcommand{\step}[2]{\textcolor{hpired}{\textbf{#1\quad #2}}\quad}
 
-\raggedright
 \begin{document}
+\raggedright
 
-{\LARGE\bfseries PCA on one page}\hfill
-{\small Principal Component Analysis \textperiodcentered{} Bachelor project CHAMPS}
+{\LARGE\bfseries PCA by hand}
 
-\vspace{0.2em}
+\vspace{0.3em}
 {\color{hpired}\hrule height 1.2pt}
+\vspace{0.8em}
 
-\head{What PCA does}
-\begin{itemize}
-	\item \key{Input:} $N$ data points, each a list of $D$ numbers.
-		\key{Output:} new axes $b_1, b_2, \dots$ (the \emph{principal components}),
-		sorted by how much of the data's spread lies along them.
-	\item The new axes have length 1 and are perpendicular to each other.
-		$b_1$ is the direction along which the data is most spread out.
-	\item Keep only the first $M$ axes: each point is now described by $M$ numbers instead of $D$.
-		No other choice of $M$ axes keeps more spread, and none loses less when you rebuild the points.
-	\item The axes are the \key{eigenvectors} of the covariance matrix $S$.
-		The spread along $b_m$ is its \key{eigenvalue} $\lambda_m$.
-	\item PCA needs no labels. It is linear (it only rotates the axes), and it depends on the
-		units of the features.
-\end{itemize}
-
-\head{The four steps, with every formula for two features}
-Data: points $x_1, \dots, x_N$, each with two numbers,
-$x_n = \begin{pmatrix} x_{n1}\\ x_{n2} \end{pmatrix}$.
-
-\begin{enumerate}[label=\textcolor{hpired}{\bfseries\arabic*}, leftmargin=1.5em, itemsep=0.55em]
-	\item \key{Centre.} Compute the mean and subtract it from every point:
-		\[
-			\mu = \frac{1}{N}\,(x_1 + x_2 + \dots + x_N),
-			\qquad x_n \leftarrow x_n - \mu .
-		\]
-	\item \key{Covariance matrix} of the centred points:
-		\[
-			S = \frac{1}{N}\sum_{n=1}^{N} x_n x_n\T
-			= \begin{pmatrix} a & c\\ c & d \end{pmatrix},
-			\qquad
-			a = \frac{1}{N}\sum_n x_{n1}^2,\quad
-			d = \frac{1}{N}\sum_n x_{n2}^2,\quad
-			c = \frac{1}{N}\sum_n x_{n1}\,x_{n2} .
-		\]
-		$a$ and $d$ are the spread (variance) of each feature. $c$ says whether they move together.
-	\item \key{Eigenvalues.} Solve $\det(S - \lambda I) = 0$.
-		The determinant of a $2\times 2$ matrix is
-		$\det\begin{pmatrix} p & q\\ r & s \end{pmatrix} = p\,s - q\,r$, so
-		\[
-			\det\begin{pmatrix} a-\lambda & c\\ c & d-\lambda \end{pmatrix}
-			= (a-\lambda)(d-\lambda) - c^2 = 0
-			\quad\Longrightarrow\quad
-			\lambda_{1,2} = \frac{(a+d) \pm \sqrt{(a-d)^2 + 4c^2}}{2} .
-		\]
-		$\lambda_1$ is the larger one. Check: $\lambda_1 + \lambda_2 = a + d$.
-
-		\medskip
-		\key{Eigenvectors.} For each $\lambda$, find a vector $v$ with $S\,v = \lambda\,v$.
-		If $c \neq 0$, one solution is
-		\[
-			v = \begin{pmatrix} c\\ \lambda - a \end{pmatrix},
-			\qquad\text{scaled to length 1:}\quad
-			b = \frac{v}{\sqrt{v_1^2 + v_2^2}} .
-		\]
-		Using $\lambda_1$ gives $b_1$, using $\lambda_2$ gives $b_2$.
-		Check: $b_1\T b_2 = b_{11}b_{21} + b_{12}b_{22} = 0$.
-	\item \key{Project.} The new coordinate of each centred point along $b_1$, and the rebuilt point:
-		\[
-			z_n = b_1\T x_n = b_{11}\,x_{n1} + b_{12}\,x_{n2},
-			\qquad
-			\tilde{x}_n = \mu + z_n\, b_1 .
-		\]
-\end{enumerate}
-
-\key{Spread kept} by $b_1$: \;$\dfrac{\lambda_1}{\lambda_1 + \lambda_2}$.
-\qquad In general, with $M$ of $D$ components: \;
-$\dfrac{\lambda_1 + \dots + \lambda_M}{\lambda_1 + \dots + \lambda_D}$.
-
-\head{Your turn}
-\begin{minipage}[t]{0.3\textwidth}
+\begin{minipage}[t]{0.58\textwidth}
 	\vspace{0pt}
-	\includegraphics[width=\linewidth]{figures/exercise}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.66\textwidth}
-	\vspace{0.3em}
-	Four points:\quad
+	PCA finds new axes $b_1, b_2$, sorted by spread.
+
+	\medskip
+	Axes = eigenvectors of $S$.\\
+	Spread along an axis = its eigenvalue $\lambda$.
+
+	\bigskip\bigskip
+	\textbf{Points}\quad
 	$\begin{pmatrix}1\\3\end{pmatrix},\;
 	\begin{pmatrix}3\\1\end{pmatrix},\;
 	\begin{pmatrix}5\\7\end{pmatrix},\;
 	\begin{pmatrix}7\\5\end{pmatrix}$
-
-	\begin{enumerate}[label=\textcolor{hpired}{\bfseries\arabic*}, leftmargin=1.5em, itemsep=0.5em, topsep=0.6em]
-		\item Find the mean $\mu$ and the four centred points.
-		\item Compute $a$, $d$ and $c$, and write down $S$.
-		\item Find $\lambda_1$, $\lambda_2$ and the directions $b_1$, $b_2$.
-		\item Compute $z_n$ for every point. Draw the line through $\mu$ along $b_1$
-			and the rebuilt points $\tilde{x}_n$.
-		\item How much of the spread does $b_1$ keep?
-	\end{enumerate}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\textwidth}
+	\vspace{0pt}
+	\includegraphics[width=\linewidth]{figures/exercise}
 \end{minipage}
 
+\vspace{0.6em}
+\step{1}{Centre}
+$\mu = \dfrac{1}{N}\sum_n x_n$, \qquad $x_n \leftarrow x_n - \mu$
+
+\vfill
+\step{2}{Covariance}
+$S = \dfrac{1}{N}\sum_n x_n x_n\T$
+
+\vfill
+\step{3}{Eigenvalues}
+$\det(S - \lambda I) = 0$
+
+\medskip
+\hspace{1.2em}$\det\begin{pmatrix} e & f\\ g & h \end{pmatrix} = e\,h - f\,g$,
+\qquad
+$\lambda^2 + p\,\lambda + q = 0 \;\Rightarrow\;
+\lambda_{1,2} = -\dfrac{p}{2} \pm \sqrt{\left(\dfrac{p}{2}\right)^2 - q}$
+
+\vfill
+\step{4}{Eigenvectors}
+$(S - \lambda I)\,b = 0$, \qquad length $\sqrt{b_1^2 + b_2^2} = 1$
+
+\vfill
+\step{5}{Project}
+$z_n = b_1\T x_n$, \qquad spread kept $= \dfrac{\lambda_1}{\lambda_1 + \lambda_2}$
+
+\vfill
 \end{document}
