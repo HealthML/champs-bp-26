@@ -2,6 +2,17 @@
 
 Always pass the project account `-A sci-lippert-bp2026cl1`.
 
+**One interactive session per person.** HPI SC staff warned a teammate for running many
+interactive jobs in parallel
+([Partitions](https://docs.sc.hpi.de/cluster/Resources/Partitions/)). Interactive sessions
+(`srun --pty`, `salloc`) are for short hands-on work: at most one per person at a time,
+released when done, never left idle. Everything else is a [batch job](#batch-job).
+
+**Agents** propose each batch job in a few lines (purpose, resources, runtime, command) and
+submit it after a quick human OK. They open no interactive session unless their human allows
+it. Ivaylo allows his agents one interactive CPU job while he has none open himself; it counts
+as his one session (a deliberate exception to the SC rule against automated allocation).
+
 | Partition | Use | Limit | GPU types (`--gres=gpu:TYPE:N`) |
 | --- | --- | --- | --- |
 | `pot-hpi-cpu-interactive` (default) | CPU shell, setup, checks | 8 h | — |
@@ -10,9 +21,14 @@ Always pass the project account `-A sci-lippert-bp2026cl1`.
 | `pot-hpi-gpu-shortrun` | Quick GPU tests | 1 h | `a100`, `b200`, `rtx_pro_6000` |
 | `pot-hpi-gpu-batch` | Training | 7 d | `a100`, `b200`, `rtx_pro_6000`, `gh200` |
 
+Per user, across all jobs: at most 1,024 CPUs, 16 GPUs and 2 TB memory. Within these limits,
+size each job to its task.
+
 Check live availability with `sinfo -s` or `sinfo -p PARTITION -o "%n %G %c %m %t"`.
 
 ## Interactive node
+
+One per person at a time (see above).
 
 ```bash
 srun -A sci-lippert-bp2026cl1 -p pot-hpi-gpu-interactive \
