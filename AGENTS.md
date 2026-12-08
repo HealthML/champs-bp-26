@@ -13,10 +13,11 @@ convention changes, edit it in place instead of appending.
 
 ## Cluster
 
-Run compute as Slurm batch jobs: propose each in a few lines (purpose, resources, runtime,
-command) and submit after a quick human OK. Never open an interactive session (`srun --pty`,
-`salloc`) unless your human allows it, and never while they have one open: HPI SC staff warned
-us about parallel ones. Details and limits: [Slurm guide](docs/guides/slurm.md).
+Use Slurm batch jobs whenever possible: propose each in a few lines (purpose, resources,
+runtime, command) and submit after a quick human OK. Open an interactive session (`srun --pty`,
+`salloc`) only if your human allows it, and flag it before they would have more than one or two
+open: HPI SC staff warned a teammate about parallel ones. Details and limits:
+[Slurm guide](docs/guides/slurm.md).
 
 ## Code
 

@@ -6,8 +6,9 @@ Current conventions only. Edit in place; history lives in Git.
 
 - Pixi manages dependencies and tasks ([guide](guides/pixi.md)); Python is pinned to 3.14.
 - Add dependencies with `pixi add`, never by hand; list them in [dependencies.md](dependencies.md).
-- Compute runs as Slurm batch jobs ([guide](guides/slurm.md)); agents propose each one briefly
-  and submit after a human OK. Interactive sessions: at most one per person, released when done.
+- Compute runs as Slurm batch jobs whenever possible ([guide](guides/slurm.md)); agents propose
+  each one briefly and submit after a human OK. Interactive sessions: sparingly, short, released
+  when done.
 - Browser screenshots, PDFs and UI checks use `bp26.browser.chromium()` (once: `pixi run playwright install chromium`).
 - Slides use the HPI Beamer theme in `slides/hpi-template/`: `pixi run slides <deck.tex>`, check
   pages with `pixi run pdf-preview <deck.pdf>`. Reference material goes in `slides/references/`;
