@@ -67,6 +67,25 @@ def embed_all(model, tiles, batch=256):
     return torch.cat(out)
 
 
+def compress(tiles, train_rows, dim, bits):
+    """Smaller tile embeddings: PCA to `dim` (0: none), then rounding to 8 bits or 1 bit per value
+    (0: none). Axes and scales are fitted on tiles of the training slides only."""
+    sample = tiles[train_rows][:, ::4].float().flatten(0, 1)
+    centre = sample.mean(0)
+    axes = torch.pca_lowrank(sample - centre, q=dim, center=False, niter=4)[2] if dim else None
+    scale = ((sample - centre) @ axes if dim else sample - centre).std(0) + 1e-6
+    out = []
+    for i in range(0, len(tiles), 500):
+        x = tiles[i : i + 500].float() - centre
+        x = (x @ axes if dim else x) / scale
+        if bits == 8:  # 255 levels over four standard deviations either side
+            x = (x.clamp(-4, 4) * 127 / 4).round() * 4 / 127
+        elif bits == 1:
+            x = torch.sign(x)
+        out.append(x.half())
+    return torch.cat(out)
+
+
 def train_attention(tiles, rows, y, mask, site, keep, args, seed):
     """Train on rows['train'], stop early on validation macro AUROC. Returns the best model."""
     torch.manual_seed(seed)
@@ -107,7 +126,9 @@ def train_attention(tiles, rows, y, mask, site, keep, args, seed):
 
 def run_attention(name, args):
     """Attention MIL per fold: direct test scores, and the pooled embedding for the linear probe."""
-    slides, tiles, mean = load(args.encoder)
+    slides, all_tiles, mean = load(args.encoder)
+    all_tiles = all_tiles[:, : getattr(args, "first", 0) or None]  # the first tiles of the sample
+    pca, bits = getattr(args, "pca", 0), getattr(args, "bits", 0)
     row_of = {s: i for i, s in enumerate(slides.slide_id)}
     embeddings, direct, student, start = {}, [], [], time.time()
     for organ, findings in CFG["findings"].items():
@@ -118,6 +139,7 @@ def run_attention(name, args):
                 frame = frame[frame.slide_id.isin(row_of)]
                 parts = {s: frame[frame.split == s] for s in ("train", "val", "test")}
                 rows = {s: [row_of[i] for i in p.slide_id] for s, p in parts.items()}
+                tiles = compress(all_tiles, rows["train"], pca, bits) if pca or bits else all_tiles
                 labels = args.labels[organ] if args.labels else findings
                 y = {
                     s: p[[f"label_{f}" for f in labels]].fillna(0).to_numpy()
@@ -324,6 +346,9 @@ if __name__ == "__main__":
     parser.add_argument("--save", action="store_true")
     parser.add_argument("--seed-offset", type=int, default=0)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--first", type=int, default=0, help="use only the first N sampled tiles")
+    parser.add_argument("--pca", type=int, default=0, help="reduce tile embeddings to N dimensions")
+    parser.add_argument("--bits", type=int, default=0, choices=[0, 1, 8], help="bits per value")
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
     every = {  # every finding of last year's label configuration, as auxiliary tasks

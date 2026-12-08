@@ -1,15 +1,28 @@
-# Encoder fine-tuning with LoRA on CHAMPS tiles (bp26.specialize.finetune). One GPU.
+# Encoder fine-tuning on CHAMPS tiles (bp26.specialize.finetune). One GPU.
+# Any key can be overridden per run: --set key=value.
 model = "kaiko-ai/midnight"     # MIT licence, not gated; any Hugging Face DINOv2-layout ViT works
 data_root = "/sc/projects/sci-lippert/champs"
 coords_encoder = "virchow2"     # tile coordinates and the cached tile sample come from this run
+source = "auto"                 # tiles from the JPEG cache when a slide is in it; "wsi": always the slide
+scratch = "/sc/scratch"         # tile embeddings of a run go to <scratch>/<user>/specialize if it exists
 fold = 0                        # tuned on this fold's training split, scored on its test split
-rank = 16
+seed = 0
+init = ""                       # weights of an earlier run to start from (a tuned.pt)
+rank = 16                       # LoRA rank; 0: no LoRA
 lora_blocks = 16                # LoRA on the last 16 of 40 blocks
+lora_targets = "qv"             # "qv": query and value projections; "all": every linear layer
+unfreeze = 0                    # train every weight of the last N blocks (LoRA on the blocks before)
 tiles_per_slide = 16
+train_pool = 32                 # training draws its tiles from the first N of a slide's sample (0: all)
 slides_per_step = 4
 epochs = 2
 train_minutes = 45              # training stops after this long, whatever the epoch
 lr_lora = 2e-4
+lr_full = 2e-5
 lr_head = 1e-3
+stain_jitter = 0.0              # training: relative change of each stain's concentration per tile
+lora_scale = 1.0                # embedding: apply this share of the LoRA update (1: all of it)
+checkpoint = 1                  # gradient checkpointing: less memory, one more forward pass
 eval_tiles = 24
+embed_slides = 16               # slides per batch when embedding
 workers = 28                    # reader threads

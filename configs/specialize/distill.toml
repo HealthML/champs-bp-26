@@ -1,0 +1,13 @@
+# Distillation into a small encoder (bp26.specialize.distill): overrides of finetune.toml.
+teacher = "hoptimus0"           # tile cache whose embeddings the student reproduces (Apache-2.0 model)
+rank = 0                        # no LoRA: the student is small enough to train whole
+unfreeze = 99
+checkpoint = 0
+tiles_per_slide = 16
+slides_per_step = 16            # 256 tiles per step
+epochs = 20
+val_every = 4                   # validate every N epochs
+train_minutes = 40
+lr_full = 1e-4
+lr_head = 1e-3
+embed_slides = 64
