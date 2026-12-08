@@ -120,6 +120,8 @@ def meta_probe(row_of, emb_of, organ="lung", transform=None, only_fold=None) -> 
                 continue
             emb = emb_of(organ, "fivefold", k)
             frame = frame[frame.slide_id.isin(row_of) & frame[target].notna()]
+            sizes = frame[target].value_counts()
+            frame = frame[frame[target].isin(sizes.index[sizes >= 20])]  # drop tiny classes
             classes = sorted(frame[target].unique())
             code = frame[target].map({c: i for i, c in enumerate(classes)})
             parts = {s: frame[frame.split == s] for s in ("train", "val", "test")}
