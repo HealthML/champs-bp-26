@@ -15,4 +15,7 @@
 set -euo pipefail
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 nvidia-smi
-~/.pixi/bin/pixi run --frozen -e finetune-gpu python -m bp26.specialize.finetune "$@"
+# STEPS=embed re-embeds with the saved LoRA weights (sbatch --export=ALL,STEPS=embed ...).
+~/.pixi/bin/pixi run --frozen -e finetune-gpu python -m bp26.specialize.finetune --steps ${STEPS:-train embed} "$@"
+# The fixed evaluation writes parquet, which only the default environment can do.
+~/.pixi/bin/pixi run --frozen python -m bp26.specialize.finetune --steps score "$@"

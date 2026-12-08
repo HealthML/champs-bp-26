@@ -105,6 +105,7 @@ openslide-python = ">=1.4.6,<2"
 pillow = ">=12,<13"
 scikit-learn = ">=1.9,<2"
 transformers = ">=5,<6"
+timm = "0.9.16.*"
 
 [tool.pixi.environments]
 pooling-gpu = { features = ["pooling-gpu"], no-default-feature = true }

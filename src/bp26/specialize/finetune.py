@@ -317,20 +317,7 @@ def score(run_dir, tag):
         evaluate(f"{name}_fold{FT['fold']}", ids, emb, designs=("fivefold",), only_fold=FT["fold"])
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--smoke", type=int, default=0, help="slides per split and organ; 2 steps")
-    parser.add_argument("--steps", nargs="+", default=["train", "embed", "score"])
-    parser.add_argument("--fold", type=int, default=FT["fold"])
-    parser.add_argument("--model", default=FT["model"], choices=list(PRESETS))
-    parser.add_argument("--random-init", action="store_true", help="smoke test without weights")
-    args = parser.parse_args()
-    FT.update(fold=args.fold, model=args.model)
-    if args.smoke:
-        FT.update(tiles_per_slide=2, slides_per_step=2, eval_tiles=2, workers=2, epochs=1)
-    tag = FT["model"].split("/")[-1].lower() + f"_lora{FT['rank']}"
-    run_dir = OUT / "finetune" / (tag + ("_smoke" if args.smoke else f"_fold{FT['fold']}"))
-    run_dir.mkdir(parents=True, exist_ok=True)
+def tune_and_embed(args, tag, run_dir):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     slides, y, mask = cohort(args.smoke or None)
     print(f"{tag} on {device}: {slides.split.value_counts().to_dict()}", flush=True)
@@ -353,6 +340,25 @@ def main():
             flush=True,
         )
         embed(encoder, slides, device, run_dir)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--smoke", type=int, default=0, help="slides per split and organ; 2 steps")
+    parser.add_argument("--steps", nargs="+", default=["train", "embed", "score"])
+    parser.add_argument("--fold", type=int, default=FT["fold"])
+    parser.add_argument("--model", default=FT["model"], choices=list(PRESETS))
+    parser.add_argument("--random-init", action="store_true", help="smoke test without weights")
+    parser.add_argument("--eval-tiles", type=int, default=FT["eval_tiles"])
+    args = parser.parse_args()
+    FT.update(fold=args.fold, model=args.model, eval_tiles=args.eval_tiles)
+    if args.smoke:
+        FT.update(tiles_per_slide=2, slides_per_step=2, eval_tiles=2, workers=2, epochs=1)
+    tag = FT["model"].split("/")[-1].lower() + f"_lora{FT['rank']}"
+    run_dir = OUT / "finetune" / (tag + ("_smoke" if args.smoke else f"_fold{FT['fold']}"))
+    run_dir.mkdir(parents=True, exist_ok=True)
+    if {"train", "embed"} & set(args.steps):
+        tune_and_embed(args, tag, run_dir)
     if "score" in args.steps and not args.smoke:
         score(run_dir, tag)
 
