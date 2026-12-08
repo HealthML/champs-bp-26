@@ -11,9 +11,9 @@ forbidden, but keep it to one or two.
 
 **Agents** propose each batch job in a few lines (purpose, resources, runtime, command) and
 submit it after a quick human OK. They open no interactive session unless their human allows
-it, and flag it before anyone would have more than one or two open. Ivaylo allows his agents
-one interactive CPU job without asking while he has none open himself (a deliberate exception
-to the SC rule against automated allocation).
+it, and flag it before anyone would have more than one or two open. You can allow your agent
+one interactive CPU job without asking while you have none open yourself. That is your call:
+the SC [Terms of Usage](https://docs.sc.hpi.de/Terms-of-Usage/) prohibit automated allocation.
 
 | Partition | Use | Limit | GPU types (`--gres=gpu:TYPE:N`) |
 | --- | --- | --- | --- |
