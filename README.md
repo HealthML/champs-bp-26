@@ -1,8 +1,14 @@
 # champs-bp-26
 
 Exploration and modelling of CHAMPS MITS pathology slides (whole-slide images plus case data).
-The dataset lives on the read-only share `/sc/projects/sci-lippert/champs`; nothing from it is
+The dataset lives on the read-only share `/sc/projects/sci-lippert/champs`; raw data is never
 committed.
+
+> [!CAUTION]
+> This repository is public. Never commit CHAMPS slide images or anything rendered from them
+> (patches, thumbnails, tissue maps, figures, decks, screenshots), not even on a branch: Git
+> history and pull requests keep them. Use public slides (the PCA deck uses TCGA-LIHC) or black
+> boxes; keep CHAMPS versions in the gitignored `outputs/`.
 
 ## Setup
 

@@ -8,3 +8,5 @@
 ## Validation
 
 <!-- What was checked (`pixi run check`, tests, manual)? What was not, and why? -->
+
+- [ ] No CHAMPS slide images or anything rendered from them: this repository is public.

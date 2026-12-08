@@ -10,3 +10,5 @@
 ## Results
 
 <!-- Metrics vs. baseline, limitations. Plots if useful. -->
+
+- [ ] No CHAMPS slide images or anything rendered from them: this repository is public.

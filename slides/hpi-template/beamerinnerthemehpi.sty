@@ -1,0 +1,69 @@
+\mode<presentation>
+
+% left margin of itemize and enumerate
+\setlength{\leftmargini}{1.2cm}
+\setlength{\leftmarginii}{1.2cm}
+\setlength{\leftmarginiii}{1.2cm}
+\setlength{\labelsep}{0.6cm}
+
+% itemize
+% On first level: Use a filled circle
+\setbeamertemplate{itemize item}{\tikz{\useasboundingbox (0,0) rectangle (1ex,1ex);\fill[hpi-itemize] (0,0.5ex) circle (0.4ex);}}
+% On second level: Use a circle outline
+\setbeamertemplate{itemize subitem}{\tikz{\useasboundingbox (0,0) rectangle (1ex,1ex);\draw[hpi-itemize,line width=1pt] (0,0.5ex) circle (0.4ex);}}
+% On third level: Use a dash
+\setbeamertemplate{itemize subsubitem}{\tikz{\useasboundingbox (0,0) rectangle (1ex,1ex);\draw[hpi-itemize,line width=1.6pt] (0,0.5ex) -- (0.5em,0.5ex);}}
+
+% enumerate
+% On first level: Use number
+\setbeamertemplate{enumerate item}{\insertenumlabel.}
+% On second level: Use letter
+\setbeamertemplate{enumerate subitem}{\@alph\insertsubenumlabel)}
+% On third level: Use small roman numbers
+% In the Powerpoint slide master there is a dash here, but we won't mess with semantics here in the same way
+\setbeamertemplate{enumerate subsubitem}{\romannumeral \insertsubsubenumlabel)}
+
+% TOC
+\setbeamertemplate{section in toc}{\usebeamerfont{section in toc}{\usebeamercolor[fg]{enumerate item}\inserttocsectionnumber.}\hspace{0.4cm}\inserttocsection \par}
+\setbeamertemplate{subsection in toc}{\hspace{1.2cm}\usebeamerfont{section in toc}\tikz{\useasboundingbox (0,0) rectangle (1ex,1ex);\fill[hpi-itemize] (0,0.5ex) circle (0.4ex);}\hspace{0.4cm}\inserttocsubsection \par}
+\setbeamertemplate{subsubsection in toc}{\hspace{2cm}\usebeamerfont{section in toc}{\usebeamercolor[fg]{enumerate item}\@alph\inserttocsubsubsectionnumber)}\hspace{0.4cm}\inserttocsubsubsection \par}
+\setbeamertemplate{section in toc shaded}{\usebeamerfont{section in toc shaded}{\usebeamercolor[fg]{enumerate item}\inserttocsectionnumber.}\hspace{0.4cm}\inserttocsection \par}
+\setbeamertemplate{subsection in toc shaded}{\hspace{1.2cm}\usebeamerfont{section in toc shaded}\tikz{\useasboundingbox (0,0) rectangle (1ex,1ex);\fill[hpi-itemize] (0,0.5ex) circle (0.4ex);}\hspace{0.4cm}\inserttocsubsection \par}
+\setbeamertemplate{subsubsection in toc shaded}{\hspace{2cm}\usebeamerfont{section in toc shaded}{\usebeamercolor[fg]{enumerate item}\@alph\inserttocsubsubsectionnumber)}\hspace{0.4cm}\inserttocsubsubsection \par}
+\makeatletter
+% Fix additional space between section headings in toc; https://tex.stackexchange.com/a/170438
+\patchcmd{\beamer@sectionintoc}{\vfill}{\vskip\itemsep}{}{}
+% Change default behavior to highlighting the current (sub(sub))section and 'shading' the others
+\def\tableofcontents{\@ifnextchar[{\beamer@tableofcontents}{\beamer@tableofcontents[currentsection, currentsubsection]}}
+\makeatother
+
+% amsthm
+\setbeamertemplate{theorems}[ams style]
+\newtheoremstyle{theorem}%
+{}%
+{}%
+{\usebeamerfont{thm/body}\usebeamercolor[fg]{thm/body}}%
+{}%
+{\usebeamerfont{thm/head}\usebeamercolor[fg]{thm/head}}%
+{}%
+{\newline}%
+{}%
+\theoremstyle{theorem}
+\newtheorem{theorem}{Theorem}
+\newtheorem*{theorem*}{Theorem}
+\newtheorem{definition}{Definition}
+\newtheorem*{definition*}{Definition}
+\newtheoremstyle{lemma}%
+{}%
+{}%
+{\usebeamerfont{lemma/body}\usebeamercolor[fg]{lemma/body}}%
+{}%
+{\usebeamerfont{lemma/head}\usebeamercolor[fg]{lemma/head}}%
+{}%
+{ }%
+{}%
+\theoremstyle{lemma}
+\newtheorem{lemma}{Lemma}
+\newtheorem*{lemma*}{Lemma}
+
+\mode<all>

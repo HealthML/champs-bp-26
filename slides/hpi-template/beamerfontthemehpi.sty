@@ -1,0 +1,159 @@
+\mode<presentation>
+
+\RequirePackage{iftex}
+
+\iftutex
+	\RequirePackage{fontspec}
+	\IfFontExistsTF{Verdana}{
+		\setmainfont{Verdana}
+		\setsansfont{Verdana}[
+			UprightFont     = *,
+			BoldFont        = *B,
+			ItalicFont      = *I,
+			BoldItalicFont  = *Z,
+		]
+	}{%
+		% File names resolve through the TeX tree, so no system font install is needed.
+		\setmainfont{DejaVuSans.ttf}[
+			BoldFont			= DejaVuSans-Bold.ttf,
+			ItalicFont			= DejaVuSans-Oblique.ttf,
+			BoldItalicFont		= DejaVuSans-BoldOblique.ttf,
+		]
+		\setsansfont{DejaVuSans.ttf}[
+			BoldFont			= DejaVuSans-Bold.ttf,
+			ItalicFont			= DejaVuSans-Oblique.ttf,
+			BoldItalicFont		= DejaVuSans-BoldOblique.ttf,
+			SmallCapsFeatures	= {Letters=SmallCaps},
+			SmallCapsFont		= Roboto-Regular.otf,
+			ItalicFeatures		= {SmallCapsFont=Roboto-Italic.otf},
+			BoldFeatures		= {SmallCapsFont=Roboto-Bold.otf},
+			BoldItalicFeatures	= {SmallCapsFont=Roboto-BoldItalic.otf},
+		]
+	}
+	\setmonofont{DejaVuSansMono}[
+		Extension		= .ttf,
+		UprightFont		= *,
+		BoldFont		= *-Bold,
+		ItalicFont		= *-Oblique,
+		BoldItalicFont	= *-BoldOblique,
+	]
+\else
+	\RequirePackage[utf8]{inputenc}
+	\RequirePackage[T1]{fontenc}
+	\RequirePackage{roboto}
+	\RequirePackage{DejaVuSans}
+	\RequirePackage{DejaVuSansMono}
+	% Use Roboto for small caps https://tex.stackexchange.com/a/193411/73914
+	\RequirePackage{pdftexcmds}
+	\makeatletter
+	\AtBeginDocument{\DeclareRobustCommand\scshape{%
+		\not@math@alphabet\scshape\relax
+		\ifnum\pdf@strcmp{\f@family}{\familydefault}=\z@
+		\roboto%
+		\fi
+		\fontshape\scdefault\selectfont}}
+	\makeatother
+	\RequirePackage{microtype}
+	\DisableLigatures[f]{encoding = *, shape = sc*}
+\fi
+
+\RequirePackage{arevmath}
+\RequirePackage[italic]{mathastext}
+
+%% Font sizes
+
+% even smaller sizes, 1.2 spacing:
+\setbeamerfont*{tiny size}{size*={7}{8.4}}
+\renewcommand{\tiny}{\usebeamerfont{tiny size}}
+\setbeamerfont*{script size}{size*={9}{10.8}}
+\renewcommand{\scriptsize}{\usebeamerfont{script size}}
+% footnote size, 1.2 spacing:
+\setbeamerfont*{footnote size}{size*={10}{12}}
+\renewcommand{\footnotesize}{\usebeamerfont{footnote size}}
+% interpolated, 1.2 spacing:
+\setbeamerfont*{small size}{size*={14}{16.8}}
+\renewcommand{\small}{\usebeamerfont{small size}}
+% standard content size, 1.5 spacing:
+\setbeamerfont*{normal size}{size*={18}{27}}
+\renewcommand{\normalsize}{\usebeamerfont{normal size}}
+% subtitle size, 1.2 spacing:
+\setbeamerfont*{large size}{size*={24}{28.8}}
+\renewcommand{\large}{\usebeamerfont{large size}}
+% title size, 1.2 spacing:
+\setbeamerfont*{Large size}{size*={32}{38.4}}
+\renewcommand{\Large}{\usebeamerfont{Large size}}
+% even bigger sizes, 1.2 spacing:
+\setbeamerfont*{LARGE size}{size*={40}{48}}
+\renewcommand{\LARGE}{\usebeamerfont{LARGE size}}
+\setbeamerfont*{huge size}{size*={52}{62.4}}
+\renewcommand{\huge}{\usebeamerfont{huge size}}
+\setbeamerfont*{Huge size}{size*={66}{79.2}}
+\renewcommand{\Huge}{\usebeamerfont{Huge size}}
+
+%% Styles for slide elements
+
+% Use standard latex font for formulas
+\makeatletter
+\beamer@suppressreplacementstrue
+\makeatother
+
+% Title frame
+% Presentation title and subtitle
+\setbeamerfont*{title}{parent=Large size}
+\setbeamerfont*{title on section yellow}{size*={24}{36}}
+\setbeamerfont*{subtitle}{parent=large size}
+% Author, etc.
+\setbeamerfont*{author}{parent=normal size}
+\setbeamerfont*{institute}{parent=normal size}
+\setbeamerfont*{title extras}{parent=normal size}
+
+% Frame title
+\setbeamerfont*{frametitle}{size*={24}{36}}
+
+% Standard frame text
+% This is how it should work:
+\setbeamerfont*{normal text}{parent=normal size, shape=\upshape, series=\mdseries, family=\sffamily}
+% But according to the manual this beamer font is currently ignored, thus we need to do:
+\AtBeginDocument{\usebeamerfont{normal text}}
+\renewcommand*{\normalfont}{\usebeamerfont{normal text}}
+
+% Itemize and enumerate
+% Those elements use the same size as normal text
+\setbeamerfont*{itemize/enumerate body}{parent=normal text}
+\setbeamerfont*{itemize/enumerate subbody}{parent=normal text}
+\setbeamerfont*{itemize/enumerate subsubbody}{parent=normal text}
+
+% Theorems
+\setbeamerfont*{thm/head}{parent=normal size}
+\setbeamerfont*{thm/body}{parent=normal text}
+\setbeamerfont*{lemma/head}{parent=normal size}
+\setbeamerfont*{lemma/body}{parent=normal text}
+
+% Blocks and Proofs
+\setbeamerfont*{block title}{parent=normal size,series=\bfseries}
+
+% Footer
+% Speaker
+\setbeamerfont*{author in head/foot}{parent=footnote size}
+% Date
+\setbeamerfont*{date in head/foot}{parent=footnote size}
+% Presentation title
+\setbeamerfont*{title in head/foot}{parent=footnote size}
+% Frame number
+\setbeamerfont*{page number in head/foot}{parent=footnote size}
+
+% TOC
+% Content
+\setbeamerfont*{section in toc}{parent=normal size, series=\bfseries}
+\setbeamerfont*{subsection in toc}{parent=normal size, series=\bfseries}
+\setbeamerfont*{subsubsection in toc}{parent=normal size, series=\bfseries}
+\setbeamerfont*{section in toc shaded}{parent=normal size, series=\mdseries}
+\setbeamerfont*{subsection in toc shaded}{parent=normal size, series=\mdseries}
+\setbeamerfont*{subsubsection in toc shaded}{parent=normal size, series=\mdseries}
+% Sidebar
+\setbeamerfont*{section in sidebar}{parent=footnote size, series=\bfseries}
+\setbeamerfont*{subsection in sidebar}{parent=script size, series=\bfseries}
+\setbeamerfont*{section in sidebar shaded}{parent=footnote size, series=\mdseries}
+\setbeamerfont*{subsection in sidebar shaded}{parent=script size, series=\mdseries}
+
+\mode<all>

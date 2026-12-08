@@ -14,3 +14,5 @@ from measured improvements, link evidence where available. -->
 ## Papers and references
 
 <!-- Link relevant papers or reference implementations, or write "None". -->
+
+- [ ] No CHAMPS slide images or anything rendered from them: this repository is public.

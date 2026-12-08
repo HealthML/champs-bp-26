@@ -22,6 +22,9 @@ convention changes, edit it in place instead of appending.
 
 ## Research
 
+- **The repository is public: never commit CHAMPS slide images or anything rendered from them**
+  (patches, thumbnails, figures, decks, screenshots), not even on a branch. Use public slides
+  (e.g. TCGA) or black boxes; CHAMPS versions stay in the gitignored `outputs/`.
 - Raw data is immutable and never committed; write derived data separately.
 - Fit preprocessing on training data only; split by patient/case, not by sample.
 - Select models on validation data, never on test results.
