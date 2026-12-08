@@ -51,9 +51,8 @@ rulebook. You are responsible for whatever your agent runs. Review its commands 
 `--constraint=GLB_SCRATCH`; not backed up, may be deleted without warning) or the per-job
 `$SLURM_SCRATCH` (deleted when the job ends; add `--constraint=SCRATCH:NVME`).
 
-**Access.** `/sc/projects` and `/sc/confidential` hold sensitive data, and an agent can read
-whatever your account can. Control what it can access, keep its sandbox on (e.g. bwrap or
-AppArmor), and never run it with sandboxing disabled.
+**Access.** `/sc/projects` and `/sc/confidential` hold sensitive data. If possible use sandbox (e.g. bwrap or
+AppArmor).
 
 ## Interactive node
 
