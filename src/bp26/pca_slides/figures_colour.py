@@ -125,7 +125,7 @@ def directions(points, folder):
     """Project onto three directions; the spread that survives is largest along b1."""
     mean, values, basis = fit(points)
     matrix = np.cov(points.T, bias=True)
-    fig, axes = figure(30.5, 9.9, ncols=3)
+    fig, axes = figure(28.5, 9.2, ncols=3)
     candidates = [basis[1], np.array([1.0, 0.0]), basis[0]]
     for number, (axis, direction) in enumerate(zip(axes, candidates, strict=True)):
         kept = direction @ matrix @ direction / values.sum()
@@ -148,7 +148,7 @@ def directions(points, folder):
 
 def triangle(folder):
     """Schematic: distance to the mean splits into a kept part and a lost part (Pythagoras)."""
-    fig, axis = figure(14, 10.2, layout=None)
+    fig, axis = figure(12.6, 9.2, layout=None)
     tilt = 0.42
     direction = np.array([np.cos(tilt), np.sin(tilt)])
     normal = np.array([-direction[1], direction[0]])
@@ -201,7 +201,7 @@ def residuals(points, folder):
     """The best line and the part of every patch it loses."""
     mean, _, basis = fit(points)
     feet = project(points, mean, basis[0])
-    fig, axis = figure(11, 10.2)
+    fig, axis = figure(10, 9.2)
     for point, foot in zip(points, feet, strict=True):
         axis.plot(*np.stack([point, foot]).T, color=BLUE, linewidth=0.9, alpha=0.6, zorder=2)
     dots(axis, points, size=12)
@@ -274,22 +274,90 @@ def spread_along(codes, component, count):
     return chosen
 
 
-def meaning(points, first, sample, slide, coords, folder, count=8):
-    """Patches ordered along each principal component: what the two new axes mean."""
+def new_axes(axis, points):
+    """The cloud with its two new axes: z1 along b1, z2 along b2, and the spread each keeps."""
+    mean, values, basis = fit(points)
+    dots(axis, points, faint=True)
+    share = values / values.sum()
+    styles = [(basis[0], RED, 80, "$z_1$", (5, 3)), (basis[1], ORANGE, 46, "$z_2$", (5, -14))]
+    for row, ((direction, colour, reach, name, shift), kept) in enumerate(
+        zip(styles, share, strict=True)
+    ):
+        arrow = {"arrowstyle": "-|>", "color": colour, "linewidth": 2.6, "shrinkA": 0, "shrinkB": 0}
+        axis.annotate("", mean + reach * direction, mean - reach * direction, arrowprops=arrow)
+        axis.annotate(
+            name,
+            mean + reach * direction,
+            xytext=shift,
+            textcoords="offset points",
+            color=colour,
+            fontsize=18,
+        )
+        axis.text(
+            0.97,
+            0.19 - 0.1 * row,
+            f"{name} keeps {kept:.0%}",
+            color=colour,
+            transform=axis.transAxes,
+            ha="right",
+        )
+    frame(axis)
+
+
+def meaning(points, first, sample, slide, coords, folder, count=6):
+    """The cloud with its new axes, and patches sorted along each: what z1 and z2 mean."""
     mean, _, basis = fit(points)
     codes = pca.codes(points, mean, basis)
-    fig, axes = figure(31.3, 7.7, layout=None, nrows=2, ncols=count)
-    for component in range(2):
-        for axis, index in zip(axes[component], spread_along(codes, component, count), strict=True):
+    width, height, side, gap = 31.3, 8.9, 3.3, 0.14
+    fig, _ = figure(width, height, layout=None)
+    fig.clf()
+    new_axes(fig.add_axes([2.0 / width, 1.55 / height, 6.9 / width, 6.9 / height]), points)
+    left = width - count * side - (count - 1) * gap
+    rows = [(RED, "sorted by $z_1$:  dark → pale"), (ORANGE, "sorted by $z_2$:  purple → pink")]
+    for component, (colour, caption) in enumerate(rows):
+        bottom = height - (component + 1) * (side + 1.05)
+        fig.text(left / width, (bottom + side + 0.42) / height, caption, color=colour, va="center")
+        for position, index in enumerate(spread_along(codes, component, count)):
+            box = [(left + position * (side + gap)) / width, bottom / height]
+            axis = fig.add_axes([*box, side / width, side / height])
             patch = first[index]
             axis.imshow(data.sharp_patch(sample.iloc[slide[patch]], coords[patch]))
             bare(axis)
-    fig.subplots_adjust(left=0.135, right=1, top=1, bottom=0, wspace=0.05, hspace=0.05)
-    for row, (name, ends) in enumerate([("$z_1$", "dark → pale"), ("$z_2$", "purple → pink")]):
-        height = 0.76 - 0.51 * row
-        fig.text(0.0, height + 0.06, name, fontsize=22, color=RED, va="center")
-        fig.text(0.0, height - 0.1, ends, fontsize=14, va="center")
     return save(fig, folder, "meaning")
+
+
+def turning(points, folder):
+    """Spread kept by every direction b: the curve peaks at b1 and bottoms out at b2."""
+    mean, values, basis = fit(points)
+    matrix = np.cov(points.T, bias=True)
+    angles = np.linspace(0, 180, 361)
+    unit = np.stack([np.cos(np.radians(angles)), np.sin(np.radians(angles))], axis=1)
+    kept = 100 * np.einsum("ij,jk,ik->i", unit, matrix, unit) / values.sum()
+    fig, axis = figure(14.2, 10.2)
+    axis.plot(angles, kept, color=BLUE, linewidth=2.4)
+    marks = [
+        (basis[0], "$b_1$", RED, (0, -36)),
+        (np.array([1.0, 0.0]), "red axis", GRAY, (12, -20)),
+        (basis[1], "$b_2$", GRAY, (0, 24)),
+    ]
+    for direction, name, colour, offset in marks:
+        angle = np.degrees(np.arctan2(direction[1], direction[0])) % 180
+        share = 100 * direction @ matrix @ direction / values.sum()
+        axis.scatter(angle, share, s=70, color=colour, zorder=4, clip_on=False)
+        axis.annotate(
+            f"{name}: {share:.0f} %",
+            (angle, share),
+            xytext=offset,
+            textcoords="offset points",
+            color=colour,
+            ha="center" if offset[0] == 0 else "left",
+        )
+    axis.set_xlim(0, 180)
+    axis.set_ylim(0, 100)
+    axis.set_xticks([0, 45, 90, 135, 180])
+    axis.set_xlabel("direction $b$: angle to the red axis (degrees)")
+    axis.set_ylabel("spread kept (%)")
+    return save(fig, folder, "turning")
 
 
 def exercise(folder, solved=False):
@@ -333,9 +401,9 @@ def numbers(points):
         "VarRed": f"{matrix[0, 0]:.0f}",
         "VarBlue": f"{matrix[1, 1]:.0f}",
         "CovRedBlue": f"{matrix[0, 1]:.0f}",
-        "EigOne": f"{values[0]:.0f}",
+        "EigOne": f"{values[0]:,.0f}".replace(",", "{,}"),
         "EigTwo": f"{values[1]:.0f}",
-        "TotalVar": f"{values.sum():.0f}",
+        "TotalVar": f"{values.sum():,.0f}".replace(",", "{,}"),
         "KeptOne": f"{100 * values[0] / values.sum():.0f}",
         "LostOne": f"{100 * values[1] / values.sum():.0f}",
         "BOneRed": f"{basis[0, 0]:.2f}",

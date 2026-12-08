@@ -1,8 +1,9 @@
 # champs-bp-26
 
 Exploration and modelling of CHAMPS MITS pathology slides (whole-slide images plus case data).
-The dataset lives on the read-only share `/sc/projects/sci-lippert/champs`; nothing from it is
-committed.
+The dataset lives on the read-only share `/sc/projects/sci-lippert/champs`; raw data is never
+committed. The only images derived from it in this repository are in `docs/eda-report.pdf` and
+the PCA deck (`slides/pca/`).
 
 ## Setup
 

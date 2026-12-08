@@ -20,6 +20,16 @@
 \newcommand{\key}[1]{\textbf{#1}}
 \newcommand{\T}{^{\top}}
 
+% A small second title line that says which of the three examples a slide belongs to.
+\newcommand{\extag}[2]{\\[-0.35cm]{\small\textcolor{hpired}{\textbf{Example #1}}\quad
+	\textcolor{hpidarkgray}{#2}}}
+\newcommand{\exone}{\extag{1}{2 numbers per patch: average red and average blue
+	\quad\textperiodcentered\quad \pcaPatchCount{} patches}}
+\newcommand{\extwo}{\extag{2}{\pcaPixelDim{} numbers per patch: all pixels,
+	64 $\times$ 64 $\times$ 3 colours \quad\textperiodcentered\quad \pcaTrainPatches{} patches}}
+\newcommand{\exthree}{\extag{3}{2{,}560 numbers per patch: Virchow2 features
+	\quad\textperiodcentered\quad the \pcaTissuePatches{} patches of one slide}}
+
 \begin{document}
 
 \begin{frame}[title]
@@ -37,15 +47,16 @@
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{The idea: fewer numbers, almost the same picture}
+\begin{frame}{The idea: fewer numbers, almost the same picture\exone}
 	\begin{columns}[T]
 		\begin{column}{0.67\textwidth}
 			\fig{cloud}
 		\end{column}
 		\begin{column}{0.31\textwidth}
-			\vspace{1.2cm}
+			\vspace{1.0cm}
 			\begin{itemize}
-				\item One dot = one patch, from \pcaPatchCount{} of our liver slides.
+				\item Simplest description of a patch: its average red and average blue.
+					One dot = one patch.
 				\item Red and blue rise and fall \key{together}.
 				\item So the position \key{along the line} says almost everything.
 			\end{itemize}
@@ -54,7 +65,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{Recap: mean and covariance matrix}
+\begin{frame}{Recap: mean and covariance matrix\exone}
 	\begin{columns}[T]
 		\begin{column}{0.4\textwidth}
 			\fig{covariance}
@@ -75,41 +86,44 @@
 			\begin{itemize}
 				\item Diagonal: the \key{spread} (variance) of red and of blue.
 				\item \textcolor{hpired}{Off-diagonal}: do they move \key{together}? Here, strongly.
+				\item \key{Total spread}: \pcaVarRed{} + \pcaVarBlue{} = \pcaTotalVar.
 			\end{itemize}
 		\end{column}
 	\end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{View 1: keep as much spread as possible}
+\begin{frame}{View 1: keep as much spread as possible\exone}
 	\centering
 	\fig{directions}
 
-	\medskip
+	\smallskip
 	\begin{itemize}
 		\item Squash the cloud onto a direction $b$ of length 1: each patch becomes one number
 			$z = b\T(x-\mu)$.
-		\item The spread of $z$ is $b\T S\,b$. It is largest for the
-			\key{eigenvector of $S$ with the largest eigenvalue}: \; $S\,b_1 = \lambda_1 b_1$.
+		\item The spread of $z$ is $b\T S\,b$. \;\key{Spread kept} $= b\T S\,b \,/\,$ total spread.
+		\item Largest for the \key{eigenvector of $S$ with the largest eigenvalue}:
+			$S\,b_1 = \lambda_1 b_1$, spread $\lambda_1 = \pcaEigOne$.
 	\end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{View 2: lose as little as possible}
+\begin{frame}{View 2: lose as little as possible\exone}
 	\centering
 	\fig{triangle}\hspace{2.2cm}\fig{residuals}
 
-	\medskip
+	\smallskip
 	\begin{itemize}
 		\item Rebuild each patch from its one number: $\tilde{x} = \mu + z\,b$.
 			What is missing is \textcolor{hpiblue}{lost}.
 		\item Pythagoras: distance$^2$ = kept$^2$ + lost$^2$. The distance is fixed, so
 			keeping the most \key{is} losing the least: \key{the same line wins}.
+		\item Here: total spread \pcaTotalVar{} = \pcaEigOne{} kept + \pcaEigTwo{} lost.
 	\end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{PCA in four steps}
+\begin{frame}{PCA in four steps\exone}
 	\centering
 	\fig{steps}
 
@@ -119,45 +133,48 @@
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{What the new axes mean}
+\begin{frame}{Result: what the two new axes mean\exone}
 	\fig{meaning}
-
-	\bigskip
-	\begin{itemize}
-		\item PCA never saw a label. On its own it found \key{how much stain} ($z_1$,
-			\pcaKeptOne\,\% of the spread) and \key{which stain} ($z_2$).
-		\item Purple is haematoxylin (nuclei), pink is eosin (almost everything else).
-	\end{itemize}
-\end{frame}
-
-% ---------------------------------------------------------------------
-\begin{frame}{The same recipe on all \pcaPixelDim{} pixel values}
-	\fig{gallery}
-
-	\bigskip
-	\begin{itemize}
-		\item Each patch is now one point with \pcaPixelDim{} coordinates
-			(\pcaTrainPatches{} patches, \pcaTrainSlides{} slides, 8 sites).
-		\item Each principal component is itself a small image: brightness, colour, coarse patterns.
-	\end{itemize}
-\end{frame}
-
-% ---------------------------------------------------------------------
-\begin{frame}{How many components do we need?}
-	\centering
-	\fig{spectrum}
 
 	\medskip
 	\begin{itemize}
-		\item The eigenvalue $\lambda_m$ is the spread along $b_m$. Keeping $M$ components keeps
-			$\lambda_1 + \dots + \lambda_M$.
-		\item Brightness alone is \pcaCapturedOne\,\%. Fine texture is spread thinly over hundreds
-			of components.
+		\item We ran the four steps. Each patch now has two new coordinates:
+			$z_1$ along $b_1$ and $z_2$ along $b_2$.
+		\item No labels were used. Still, $z_1$ orders patches by \key{how much stain},
+			$z_2$ by \key{which stain} (purple haematoxylin, pink eosin).
 	\end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{Compress, then rebuild}
+\begin{frame}{More numbers per patch: all its pixels\extwo}
+	\fig{gallery}
+
+	\medskip
+	\begin{itemize}
+		\item Patches shrunk from 224 to 64 pixels per side to keep PCA fast:
+			$64 \cdot 64 \cdot 3 = \pcaPixelDim$ numbers per patch.
+		\item A direction $b$ has one entry per input number. Before: 2 entries,
+			$b_1 = (\pcaBOneRed,\, \pcaBOneBlue)$. Now: \pcaPixelDim{} entries, so each $b_m$ is
+			itself a picture.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{How many components do we need?\extwo}
+	\centering
+	\fig{spectrum}
+
+	\smallskip
+	\begin{itemize}
+		\item $\lambda_m$ is the spread along $b_m$. \;\key{Spread kept} by $M$ components
+			$= \dfrac{\lambda_1 + \dots + \lambda_M}{\lambda_1 + \dots + \lambda_D}$.
+		\item $b_1$ (brightness) keeps \pcaCapturedOne\,\% here, not \pcaKeptOne\,\%:
+			\pcaPixelDim{} numbers can vary in far more ways than 2.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Compress, then rebuild\extwo}
 	\begin{columns}[T]
 		\begin{column}{0.6\textwidth}
 			\fig{reconstruction}
@@ -166,25 +183,53 @@
 			\vspace{1.4cm}
 			\begin{itemize}
 				\item Patches PCA has \key{never seen}.
-				\item Keep $M$ numbers per patch, then rebuild:
+				\item Keep $M$ numbers per patch, colour included, then rebuild:
 					$\tilde{x} = \mu + B\,z$.
-				\item Few components: blurry and generic.
-				\item More components: sharper.
+				\item 1{,}000 numbers are \pcaThousandShare\,\% of the original \pcaPixelDim.
+				\item Few numbers: blurry and generic. More: sharper.
 			\end{itemize}
 		\end{column}
 	\end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{Where we use it: Virchow2 features}
+\begin{frame}{Where we use it: Virchow2 features\exthree}
 	\centering
 	\fig{tissue-map}
 
-	\medskip
+	\smallskip
 	\begin{itemize}
-		\item \pcaTissuePatches{} patches $\times$ 2{,}560 features \;$\rightarrow$\; 3 numbers per
-			patch (\pcaTissueKept\,\% of the variance).
+		\item Each patch is described by its 2{,}560 Virchow2 features. We keep the first
+			3 components (\pcaTissueKept\,\% of the spread) and show them as red, green, blue.
 		\item Similar tissue gets a similar colour, \key{without any label}.
+	\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Three examples, three different answers}
+	\vspace{0.5cm}
+	\centering
+	\renewcommand{\arraystretch}{1.7}
+	\setlength{\tabcolsep}{0.55cm}
+	\begin{tabular}{@{}llrrrr@{}}
+		\toprule
+		& A patch is described by & \shortstack[r]{numbers\\per patch} & patches
+			& \shortstack[r]{1st component\\keeps} & \shortstack[r]{components\\for 90\,\%}\\
+		\midrule
+		\textcolor{hpired}{\textbf{Example 1}} & average red and blue & 2 & \pcaPatchCount
+			& \pcaKeptOne\,\% & 1\\
+		\textcolor{hpired}{\textbf{Example 2}} & all pixels (64 $\times$ 64 $\times$ 3)
+			& \pcaPixelDim & \pcaTrainPatches & \pcaCapturedOne\,\% & \pcaNeedNinety\\
+		\textcolor{hpired}{\textbf{Example 3}} & Virchow2 features & 2{,}560 & \pcaTissuePatches
+			& \pcaTissueKeptOne\,\% & \pcaTissueNeedNinety\\
+		\bottomrule
+	\end{tabular}
+
+	\bigskip\bigskip
+	\begin{itemize}
+		\item Same recipe every time. The percentages differ because the \key{input} differs.
+		\item The more numbers describe a patch, the more ways it can vary, and the more
+			components it takes to keep most of the spread.
 	\end{itemize}
 \end{frame}
 
@@ -226,7 +271,7 @@
 				\item \key{Covariance}: $S = \frac{1}{4}\sum_n x_n x_n\T$ of the centred points.
 				\item \key{Eigenvectors}: solve $\det(S - \lambda I) = 0$, then $S\,b = \lambda b$.
 				\item \key{Project}: $z_n = b_1\T x_n$. Draw the line and the new points.
-				\item How much of the spread did you keep?
+				\item \key{Spread kept}: $\lambda_1 / (\lambda_1 + \lambda_2) = {}$?
 			\end{enumerate}
 		\end{column}
 	\end{columns}
@@ -253,25 +298,32 @@
 				\item $(5-\lambda)^2 - 9 = 0 \;\Rightarrow\; \lambda_1 = 8,\; \lambda_2 = 2$,\quad
 					$b_{1,2} = \frac{1}{\sqrt{2}}\begin{pmatrix}1\\ \pm 1\end{pmatrix}$
 				\item $z = -2\sqrt{2},\; -2\sqrt{2},\; 2\sqrt{2},\; 2\sqrt{2}$
-				\item Kept: $\dfrac{8}{8+2} = 80\,\%$.\quad Lost per point: $2 = \lambda_2$.
+				\item Spread kept: $\dfrac{\lambda_1}{\lambda_1+\lambda_2} = \dfrac{8}{8+2} = 80\,\%$.
 			\end{enumerate}
 		\end{column}
 	\end{columns}
 \end{frame}
 
-\begin{frame}{Backup: why the eigenvector? No calculus needed}
-	\begin{itemize}
-		\item Write any direction in the eigenvector axes:\quad
-			$b = c_1 b_1 + c_2 b_2$ \;with\; $c_1^2 + c_2^2 = 1$.
-		\item Then the spread along $b$ is
-			\[
-				b\T S\,b \;=\; \lambda_1 c_1^2 + \lambda_2 c_2^2 ,
-			\]
-			a \key{weighted average} of the eigenvalues.
-		\item An average is largest when all the weight sits on the largest value:
-			$c_1 = 1$, so $b = b_1$ and the spread is $\lambda_1$.
-		\item The spread that is lost is what remains: $\lambda_2$. Both views agree.
-	\end{itemize}
+\begin{frame}{Backup: why the eigenvector is the best direction\exone}
+	\begin{columns}[T]
+		\begin{column}{0.46\textwidth}
+			\fig{turning}
+		\end{column}
+		\begin{column}{0.52\textwidth}
+			\begin{enumerate}
+				\item Try every direction $b$: the spread kept peaks at $b_1$ and is
+					smallest at $b_2$.
+				\item Along an eigenvector the spread is its eigenvalue:
+					$b_1\T S\,b_1 = b_1\T(\lambda_1 b_1) = \lambda_1$.
+				\item Any other direction mixes the two ($\theta$ = angle to $b_1$):
+					$b = \cos\theta\; b_1 + \sin\theta\; b_2$.
+				\item Its spread mixes the eigenvalues the same way:
+					$b\T S\,b = \lambda_1\cos^2\theta + \lambda_2\sin^2\theta$.
+				\item $\cos^2\theta + \sin^2\theta = 1$, so this lies between $\lambda_2$ and
+					$\lambda_1$. It reaches $\lambda_1$ only for $b = b_1$.
+			\end{enumerate}
+		\end{column}
+	\end{columns}
 \end{frame}
 
 \begin{frame}[fragile]{Backup: PCA in our code}
@@ -285,7 +337,7 @@ from sklearn.decomposition import PCA
 
 pca = PCA(n_components=50).fit(train_features)   # learns mean and B
 codes = pca.transform(test_features)             # z = B^T (x - mean)
-print(pca.explained_variance_ratio_.cumsum())    # variance captured
+print(pca.explained_variance_ratio_.cumsum())    # spread kept
 \end{verbatim}
 
 	\bigskip

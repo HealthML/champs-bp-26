@@ -79,8 +79,8 @@ def spectrum(pca_result, config, folder):
     axes[1].set_xlim(0, most)
     axes[1].set_ylim(0, 100)
     axes[1].set_xlabel("number of principal components")
-    axes[1].set_ylabel("variance captured (%)")
-    axes[1].set_title("variance captured", pad=12)
+    axes[1].set_ylabel("spread kept (%)")
+    axes[1].set_title("spread kept by the first components", pad=12)
     needed = int(np.searchsorted(captured, 90) + 1)
     marks = [(1, captured[0], "1 component"), (needed, 90, f"{needed} components")]
     for count, share, label in marks:
@@ -106,19 +106,19 @@ def reconstruction(patches, slide, held_out, pca_result, config, folder, count=3
     examples = [np.flatnonzero(slide == index)[config["reconstruction_patch"]] for index in slides]
     vectors = patches[examples].reshape(count, -1) / 255
     sizes = config["components"]
-    fig, axes = figure(18.4, 11.75, layout=None, nrows=count, ncols=len(sizes) + 1)
+    fig, axes = figure(18.4, 12.5, layout=None, nrows=count, ncols=len(sizes) + 1)
     for row in range(count):
         axes[row, 0].imshow(patches[examples[row]], interpolation="nearest")
         for column, size in enumerate(sizes, start=1):
             rebuilt = pca.reconstruct(vectors[row : row + 1], mean, basis[:size])[0]
             axes[row, column].imshow(as_image(rebuilt, shape), interpolation="nearest")
-    for axis, title in zip(
-        axes[0], ["original", *[f"$M$ = {size:,}" for size in sizes]], strict=True
-    ):
-        axis.set_title(title, fontsize=15, pad=7)
+    titles = [f"all {vectors.shape[1]:,}", *[f"{size:,}" for size in sizes]]
+    for axis, title in zip(axes[0], titles, strict=True):
+        axis.set_title(title, fontsize=16, pad=7)
     for axis in axes.flat:
         bare(axis)
-    fig.subplots_adjust(left=0, right=1, top=0.915, bottom=0, wspace=0.05, hspace=0.05)
+    fig.subplots_adjust(left=0, right=1, top=0.86, bottom=0, wspace=0.05, hspace=0.05)
+    fig.text(0, 0.965, "numbers kept per patch", va="center", color=RED, fontweight="bold")
     return save(fig, folder, "reconstruction")
 
 
@@ -275,6 +275,9 @@ def numbers(patches, slide, held_out, pca_result, row, config):
         "NeedNinety": f"{np.searchsorted(captured, 90) + 1}",
         "TissuePatches": f"{len(features):,}".replace(",", "{,}"),
         "TissueKept": f"{100 * feature_values[:3].sum() / feature_values.sum():.0f}",
+        "TissueKeptOne": f"{100 * feature_values[0] / feature_values.sum():.0f}",
+        "TissueNeedNinety": f"{np.searchsorted(np.cumsum(feature_values) / feature_values.sum(), 0.9) + 1}",
+        "ThousandShare": f"{100 * 1000 / np.prod(shape):.0f}",
     }
     for size in config["components"]:
         name = {1: "One", 10: "Ten", 100: "Hundred", 1000: "Thousand"}[size]

@@ -21,6 +21,7 @@ def colour_figures(sample, patches, slide, coords, folder):
     figures_colour.residuals(points, folder)
     figures_colour.steps(points, folder)
     figures_colour.meaning(points, first, sample, slide, coords, folder)
+    figures_colour.turning(points, folder)
     figures_colour.exercise(folder)
     figures_colour.exercise(folder, solved=True)
     return figures_colour.numbers(points)
