@@ -8,7 +8,8 @@ Current conventions only. Edit in place; history lives in Git.
 - Add dependencies with `pixi add`, never by hand; list them in [dependencies.md](dependencies.md).
 - Compute runs as Slurm batch jobs whenever possible ([guide](guides/slurm.md)); agents propose
   each one briefly and submit after a human OK. Interactive sessions: sparingly, short, released
-  when done.
+  when done. Review what agents run there
+  ([AI agents](guides/slurm.md#ai-agents-on-the-cluster)).
 - Browser screenshots, PDFs and UI checks use `bp26.browser.chromium()` (once: `pixi run playwright install chromium`).
 - Slides use the HPI Beamer theme in `slides/hpi-template/`: `pixi run slides <deck.tex>`, check
   pages with `pixi run pdf-preview <deck.pdf>`. Reference material goes in `slides/references/`;

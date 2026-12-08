@@ -1,6 +1,8 @@
 # Slurm
 
-Always pass the project account `-A sci-lippert-bp2026cl1`.
+Always pass the project account `-A sci-lippert-bp2026cl1`. Our Pixi environment is x86 only,
+so add `--constraint=ARCH:X86` to GPU jobs (GPU partitions include ARM `gh200` nodes). Official
+references: [Slurm Basics](https://docs.sc.hpi.de/cluster/SLURM/Basics/), [Job Examples](https://docs.sc.hpi.de/cluster/SLURM/Job-Examples/).
 
 **Prefer batch jobs.** Use a [batch job](#batch-job) whenever possible. Interactive sessions
 (`srun --pty`, `salloc`) are for short hands-on work such as debugging and testing: open them
@@ -26,7 +28,32 @@ the SC [Terms of Usage](https://docs.sc.hpi.de/Terms-of-Usage/) prohibit automat
 Per user, across all jobs: at most 1,024 CPUs, 16 GPUs and 2 TB memory. Within these limits,
 size each job to its task.
 
-Check live availability with `sinfo -s` or `sinfo -p PARTITION -o "%n %G %c %m %t"`.
+Check free resources with `sfree` (over `ssh hpi '…'`: `sci-sinfo.py --free`), or
+`sinfo -p PARTITION -o "%n %G %c %m %t"`.
+
+## AI agents on the cluster
+
+Condensed from the SC [AI Usage Guidelines](https://docs.sc.hpi.de/AI-Usage-Guidelines/), a practical guide rather than a strict
+rulebook. You are responsible for whatever your agent runs. Review its commands and reject:
+
+- **Invalid Slurm:** wrong partition, missing `-A`, impossible resources, missing `--constraint`.
+- **Root installs:** `sudo apt-get`, system-wide `pip install`. Use Pixi; Enroot for containers.
+- **Oversized requests:** agents ask for the maximum "just in case". Start small, check `sfree`,
+  scale up when needed.
+- **Destructive commands:** `rm -rf`, `chmod 777`, anything that can lose data or open access.
+- **Workarounds for blocked things,** e.g. copying `gcc` to `/tmp` to compile on the login node.
+  Blocked means not allowed.
+- **Monopolizing:** a 1,000-job array is valid Slurm but breaks the fair-use policy, whoever
+  came up with it.
+
+**Storage.** Home has a 200 GiB quota and fills fast with checkpoints and logs; check with
+`du -hd 0 ~` or `ncdu`. Put temporary data on [scratch](https://docs.sc.hpi.de/cluster/Storage/Scratch-Space/): `/sc/scratch` (add
+`--constraint=GLB_SCRATCH`; not backed up, may be deleted without warning) or the per-job
+`$SLURM_SCRATCH` (deleted when the job ends; add `--constraint=SCRATCH:NVME`).
+
+**Access.** `/sc/projects` and `/sc/confidential` hold sensitive data, and an agent can read
+whatever your account can. Control what it can access, keep its sandbox on (e.g. bwrap or
+AppArmor), and never run it with sandboxing disabled.
 
 ## Interactive node
 

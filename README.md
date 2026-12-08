@@ -15,7 +15,7 @@ pixi run playwright install chromium   # headless browser for screenshots and PD
 ```
 
 Run compute as Slurm batch jobs whenever possible and open interactive sessions sparingly
-([guide](docs/guides/slurm.md)).
+([guide](docs/guides/slurm.md)). You are responsible for what AI agents run there; review it.
 
 ## Tools
 

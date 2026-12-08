@@ -19,6 +19,12 @@ runtime, command) and submit after a quick human OK. Open an interactive session
 open: HPI SC staff warned a teammate about parallel ones. Details and limits:
 [Slurm guide](docs/guides/slurm.md).
 
+Before running anything there, check it against the guide's
+[AI agents](docs/guides/slurm.md#ai-agents-on-the-cluster) section: valid Slurm (partition,
+`-A`, `--constraint=ARCH:X86` on GPU), no root installs, small requests first (`sfree`), no
+destructive commands, no workarounds for blocked tools, no job floods, temporary data on scratch
+(home quota 200 GiB), and no reading beyond what the task needs.
+
 ## Code
 
 - Use Pixi for commands and dependencies; commit `pixi.lock` with dependency changes.
