@@ -14,7 +14,8 @@ pixi install --locked
 pixi run playwright install chromium   # headless browser for screenshots and PDFs (once per user)
 ```
 
-Run CPU work on an interactive node and GPU jobs through Slurm ([guide](docs/guides/slurm.md)).
+Run compute as Slurm batch jobs whenever possible and open interactive sessions sparingly
+([guide](docs/guides/slurm.md)).
 
 ## Tools
 

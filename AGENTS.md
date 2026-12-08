@@ -11,6 +11,14 @@ Generally, refrain from creating or growing `.md` files.
 [docs/rules.md](docs/rules.md) holds the project's current conventions. Follow it; when a
 convention changes, edit it in place instead of appending.
 
+## Cluster
+
+Use Slurm batch jobs whenever possible: propose each in a few lines (purpose, resources,
+runtime, command) and submit after a quick human OK. Open an interactive session (`srun --pty`,
+`salloc`) only if your human allows it, and flag it before they would have more than one or two
+open: HPI SC staff warned a teammate about parallel ones. Details and limits:
+[Slurm guide](docs/guides/slurm.md).
+
 ## Code
 
 - Use Pixi for commands and dependencies; commit `pixi.lock` with dependency changes.
