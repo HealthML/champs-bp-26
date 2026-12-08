@@ -276,7 +276,7 @@ def prepare(x, preset, device, train=False):
     for tiles in x:
         tiles = torch.rot90(tiles, int(torch.randint(4, ())), (2, 3))
         tiles = tiles.flip(3) if torch.rand(()) < 0.5 else tiles
-        out.append(tiles * (1 + 0.1 * torch.randn(())) + 0.1 * torch.randn(()))
+        out.append(tiles * (1 + 0.1 * float(torch.randn(()))) + 0.1 * float(torch.randn(())))
     return torch.stack(out)
 
 
@@ -497,8 +497,7 @@ def build(tag, run_dir, args, tuned=True):
     total = sum(p.numel() for p in encoder.parameters())
     trainable = sum(p.numel() for p in encoder.parameters() if p.requires_grad)
     print(f"{tag} on {device}: {total / 1e6:.0f}M weights, {trainable / 1e6:.1f}M trainable")
-    if tuned:
-        note(run_dir, weights=total, trainable=trainable, config=FT)
+    note(run_dir, weights=total, trainable=trainable, config=FT)
     return encoder, device
 
 
@@ -538,8 +537,10 @@ def main():
         slides, y, mask = cohort(args.smoke or None)
         print(run, slides.split.value_counts().to_dict(), flush=True)
     if "frozen" in args.steps:  # the untouched encoder, once per model: the same for every fold
-        encoder, device = build(frozen_tag, run_dir, args, tuned=False)
-        embed(encoder, slides, device, tiles_path(frozen_tag, "frozen"), OUT / "finetune")
+        frozen_dir = OUT / "finetune" / frozen_tag
+        frozen_dir.mkdir(exist_ok=True)
+        encoder, device = build(frozen_tag, frozen_dir, args, tuned=False)
+        embed(encoder, slides, device, tiles_path(frozen_tag, "frozen"), frozen_dir)
     if {"train", "embed"} & set(args.steps):
         encoder, device = build(run, run_dir, args)
         if "train" in args.steps:
