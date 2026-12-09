@@ -307,6 +307,10 @@ def cohort(limit=None):
             if o == organ:
                 y[rows, j] = frame[f"label_{f}"][ids].fillna(0).to_numpy()
                 mask[rows, j] = frame[f"mask_{f}"][ids].to_numpy()
+    if FT["case_clean"]:  # the organs' folds are independent: a case tested in one organ can be
+        # in the other organ's training split. Keep every slide of such a case out of training.
+        held = set(slides.case_id[slides.split.isin(["val", "test"])])
+        slides.loc[(slides.split == "train") & slides.case_id.isin(held), "split"] = "held"
     if limit:
         slides = slides.groupby(["split", "organ"]).head(limit)
     return slides, y, mask

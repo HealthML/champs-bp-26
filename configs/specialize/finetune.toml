@@ -8,6 +8,7 @@ scratch = "/sc/scratch"         # tile embeddings of a run go to <scratch>/<user
 design = "fivefold"             # "loso_nested": fold k holds out one site (0 Bangladesh ... 6 South Africa)
 fold = 0                        # tuned on this fold's training split, scored on its test split
 seed = 0
+case_clean = 0                  # 1: no slide of a validation or test case of either organ is trained on
 init = ""                       # weights of an earlier run to start from (a tuned.pt)
 rank = 16                       # LoRA rank; 0: no LoRA
 lora_blocks = 16                # LoRA on the last 16 of 40 blocks
