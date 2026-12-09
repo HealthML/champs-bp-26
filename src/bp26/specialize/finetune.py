@@ -32,8 +32,8 @@ FT = tomllib.loads(Path("configs/specialize/finetune.toml").read_text())
 K = CFG["tiles_per_slide"]
 IMAGENET = {"mean": (0.485, 0.456, 0.406), "std": (0.229, 0.224, 0.225)}
 # Per model: pixel normalisation, register tokens to skip, embedding rule; for timm models the
-# architecture and arguments of the model card. Hugging Face names without "timm" load with
-# transformers. The gated models need a token whose account accepted their terms.
+# architecture and arguments of the model card, and the weight file (timm 0.9 cannot fetch
+# from the hub itself). Hugging Face names without "timm" load with transformers. The gated models need a token whose account accepted their terms.
 PRESETS = {
     "kaiko-ai/midnight": {
         "mean": (0.5, 0.5, 0.5),
@@ -53,14 +53,31 @@ PRESETS = {
         "std": (0.211883, 0.230117, 0.177517),
         "skip": 4,
         "embed": "cls",
-        "timm": {"init_values": 1e-5, "dynamic_img_size": False},
-        "arch": ("vit_giant_patch14_reg4_dinov2", {"img_size": 224, "init_values": 1e-5}),
+        "timm": {},
+        "arch": (
+            "vit_giant_patch14_reg4_dinov2",
+            {"img_size": 224, "init_values": 1e-5, "num_classes": 0},
+        ),
+        "file": ("pytorch_model.bin", ""),
     },
     "hf-hub:paige-ai/Virchow2": {
         **IMAGENET,
         "skip": 4,
         "embed": "cls+mean",
         "timm": {"mlp_layer": "SwiGLUPacked", "act_layer": "SiLU"},
+        "arch": (
+            "vit_huge_patch14_224",
+            {
+                "img_size": 224,
+                "init_values": 1e-5,
+                "num_classes": 0,
+                "reg_tokens": 4,
+                "mlp_ratio": 5.3375,
+                "global_pool": "",
+                "dynamic_img_size": True,
+            },
+        ),
+        "file": ("pytorch_model.bin", ""),
     },
     # Small encoders pretrained on hospital slides (Mount Sinai, CC BY-NC-SA 4.0, not gated):
     # ViT-S/16 with 22M and ViT-B/16 with 86M weights. "file": repo file and key prefix to strip.
@@ -121,12 +138,14 @@ class Encoder(nn.Module):
             if pretrained and "file" not in self.preset:
                 self.vit = timm.create_model(name, pretrained=True, **kwargs)
             else:  # the architecture alone: weights from a file, or none for a smoke test
-                self.vit = timm.create_model(self.preset["arch"][0], **self.preset["arch"][1])
+                arch, args = self.preset["arch"]
+                self.vit = timm.create_model(arch, **args, **kwargs)
             if pretrained and "file" in self.preset:
                 from huggingface_hub import hf_hub_download
 
                 file, prefix = self.preset["file"]
-                state = torch.load(hf_hub_download(name, file), map_location="cpu")
+                repo = name.removeprefix("hf-hub:")
+                state = torch.load(hf_hub_download(repo, file), map_location="cpu")
                 self.vit.load_state_dict({k.removeprefix(prefix): v for k, v in state.items()})
             layers, width = self.vit.blocks, self.vit.embed_dim
         else:
