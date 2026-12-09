@@ -23,7 +23,9 @@ from bp26.specialize.probe import CFG, OUT, folds
 
 FT = tomllib.loads(Path("configs/specialize/finetune.toml").read_text())
 K, SIDE = CFG["tiles_per_slide"], 224
-BASE = OUT / "cache" / "pixels"
+BASE = OUT / "cache" / "pixels"  # where this module builds the sample
+SHARED = Path(CFG["pixels"])  # its copy on the CHAMPS share, read when it exists
+PIXELS = SHARED if (SHARED / "index.npy").exists() else BASE
 
 
 def slide_table() -> pd.DataFrame:
@@ -64,8 +66,8 @@ def read_tiles(job):
 
 def open_pixels():
     """Index (n, K, 2) of byte offset and length, and the memory-mapped JPEG file."""
-    index = np.load(BASE / "index.npy")
-    return index, np.memmap(BASE / "tiles.bin", np.uint8, "r")
+    index = np.load(PIXELS / "index.npy")
+    return index, np.memmap(PIXELS / "tiles.bin", np.uint8, "r")
 
 
 def decode(blob, index, row, tile) -> np.ndarray:

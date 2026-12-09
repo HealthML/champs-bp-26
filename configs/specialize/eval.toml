@@ -3,6 +3,7 @@ artifacts = "/sc/projects/sci-lippert/champs/models/findings_v45/artifacts"
 feature_index = "/sc/projects/sci-lippert/champs/manifest/feature_index.csv"
 meanpool_virchow2 = "/sc/projects/sci-lippert/champs/embeddings/virchow2_meanpool/slides.h5"
 out_dir = "outputs/specialize"
+pixels = "/sc/projects/sci-lippert/champs/derived/patch_sample_128"  # 128 JPEG patches per slide
 variant = "elig"
 l2_grid = [0.003, 0.01, 0.03, 0.1, 0.3, 1.0]
 seed = 42

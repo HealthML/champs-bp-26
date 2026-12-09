@@ -24,8 +24,7 @@ from torch import nn
 
 from bp26.specialize.cache_tiles import newest_paths, open_cache
 from bp26.specialize.probe import CFG, OUT, evaluate, folds, macro_auc
-from bp26.specialize.tile_images import BASE as PIXELS
-from bp26.specialize.tile_images import decode, open_pixels
+from bp26.specialize.tile_images import PIXELS, decode, open_pixels
 from bp26.specialize.tile_level import Attention, masked_bce, run_attention
 
 FT = tomllib.loads(Path("configs/specialize/finetune.toml").read_text())
@@ -128,6 +127,7 @@ class Encoder(nn.Module):
     ):
         super().__init__()
         self.preset = PRESETS[name]
+        self.checkpointing = False
         self.timm = "timm" in self.preset
         if self.timm:
             import timm
@@ -196,16 +196,25 @@ class Encoder(nn.Module):
     def checkpoint_activations(self):
         """Trade a second forward pass for memory during training."""
         if self.timm:
-            self.vit.set_grad_checkpointing(True)
+            self.checkpointing = True
         else:
             self.vit.gradient_checkpointing_enable()
 
     def tokens(self, pixels, masked=None):
         """Output tokens: class token, register tokens, patches. `masked` (tiles, patches)
         replaces patches by the mask token (transformers models only)."""
-        if self.timm:
-            return self.vit.forward_features(pixels)
-        return self.vit(pixel_values=pixels, bool_masked_pos=masked).last_hidden_state
+        if not self.timm:
+            return self.vit(pixel_values=pixels, bool_masked_pos=masked).last_hidden_state
+        # timm's own checkpointing drops the gradient when its input needs none, which is the
+        # case below the first tuned block: checkpoint only blocks whose input carries one.
+        vit = self.vit
+        x = vit.norm_pre(vit.patch_drop(vit._pos_embed(vit.patch_embed(pixels))))  # noqa: SLF001
+        for block in vit.blocks:
+            if self.checkpointing and x.requires_grad:
+                x = torch.utils.checkpoint.checkpoint(block, x, use_reentrant=False)
+            else:
+                x = block(x)
+        return vit.norm(x)
 
     def forward(self, pixels):
         tokens = self.tokens(pixels)
@@ -407,6 +416,10 @@ def train(encoder, head, slides, y, mask, device, run_dir, max_steps=None):
                 loss = masked_bce(head(emb.float()), target.to(device), keep.to(device))
             opt.zero_grad()
             loss.backward()
+            if step == 0 and named and not any(
+                p.grad is not None and p.grad.abs().sum() > 0 for _, p in named
+            ):
+                raise RuntimeError("the encoder receives no gradient: it would stay untouched")
             opt.step()
             schedule.step()
             step += 1
@@ -607,7 +620,7 @@ def main():
         encoder, device = build(run, run_dir, args)
         if "train" in args.steps:
             note(run_dir, config=FT)  # the training settings; later embedding calls keep them
-            if device.type == "cuda" and FT["checkpoint"]:
+            if FT["checkpoint"]:
                 encoder.checkpoint_activations()
             head = Attention(encoder.dim, y.shape[1]).to(device)
             train(encoder, head, slides, y, mask, device, run_dir, 2 if args.smoke else None)
