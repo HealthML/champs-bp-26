@@ -8,6 +8,7 @@ import torch
 from bp26.specialize import finetune
 from bp26.specialize.probe import fit_linear, macro_auc
 from bp26.specialize.slide_level import erase
+from bp26.specialize.tile_level import compress
 
 
 class ProbeTest(unittest.TestCase):
@@ -51,6 +52,25 @@ class FinetuneTest(unittest.TestCase):
         self.assertEqual(sorted(seen.tolist()), list(range(10)))
         dropped = sum(len(batch[0]) for batch in finetune.loader(data, 4, shuffle=True))
         self.assertEqual(dropped, 8)
+
+    def test_stain_jitter_of_zero_strength_keeps_the_tile(self):
+        x = torch.rand(2, 3, 8, 8).clamp(min=0.05)
+        self.assertTrue(torch.allclose(finetune.stain_jitter(x, 0.0), x, atol=1e-4))
+        self.assertFalse(torch.allclose(finetune.stain_jitter(x, 0.2), x, atol=1e-4))
+
+
+class CompressTest(unittest.TestCase):
+    def test_pca_and_rounding_keep_shape_and_the_main_axis(self):
+        torch.manual_seed(0)
+        signal = torch.randn(40, 6, 1) * 5
+        tiles = (signal * torch.ones(12) + 0.1 * torch.randn(40, 6, 12)).half()
+        small = compress(tiles, list(range(30)), dim=2, bits=8)
+        self.assertEqual(small.shape, (40, 6, 2))
+        first = torch.corrcoef(torch.stack([small[..., 0].float().flatten(), signal.flatten()]))
+        self.assertGreater(first[0, 1].abs().item(), 0.99)
+        self.assertEqual(
+            set(compress(tiles, list(range(30)), 0, 1).unique().tolist()) - {0.0}, {-1.0, 1.0}
+        )
 
 
 if __name__ == "__main__":
