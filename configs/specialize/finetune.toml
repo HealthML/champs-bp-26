@@ -25,5 +25,6 @@ stain_jitter = 0.0              # training: relative change of each stain's conc
 lora_scale = 1.0                # embedding: apply this share of the LoRA update (1: all of it)
 checkpoint = 1                  # gradient checkpointing: less memory, one more forward pass
 eval_tiles = 24
+input_size = 224                # tiles are resized to this side before the encoder (transformers models)
 embed_slides = 16               # slides per batch when embedding
 workers = 28                    # reader threads

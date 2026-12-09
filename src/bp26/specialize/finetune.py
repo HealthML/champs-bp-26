@@ -268,6 +268,11 @@ def prepare(x, preset, device, train=False):
     x = x.to(device).permute(0, 1, 4, 2, 3).float() / 255
     if train and FT["stain_jitter"]:
         x = stain_jitter(x.flatten(0, 1), FT["stain_jitter"]).view(x.shape)
+    if FT["input_size"] != x.shape[-1]:  # smaller tiles: fewer tokens, faster encoder
+        small = nn.functional.interpolate(
+            x.flatten(0, 1), size=FT["input_size"], mode="bilinear", antialias=True
+        )
+        x = small.view(*x.shape[:3], FT["input_size"], FT["input_size"])
     mean, std = (torch.tensor(preset[k], device=device).view(3, 1, 1) for k in ("mean", "std"))
     x = (x - mean) / std
     if not train:
@@ -555,6 +560,7 @@ def main():
     run_dir.mkdir(parents=True, exist_ok=True)
     # Part of the LoRA update only (lora_scale below 1): between the frozen and the tuned encoder.
     kind = "tuned" if FT["lora_scale"] == 1 else f"tuned_x{FT['lora_scale']}"
+    kind += "" if FT["input_size"] == 224 else f"_{FT['input_size']}px"
     if {"train", "embed", "frozen"} & set(args.steps):
         slides, y, mask = cohort(args.smoke or None)
         print(run, slides.split.value_counts().to_dict(), flush=True)
