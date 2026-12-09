@@ -125,6 +125,7 @@ def main():
         slides, _, _ = ft.cohort(args.smoke or None)
         encoder, device = ft.build(run, run_dir, args)
         if "train" in args.steps:
+            ft.note(run_dir, config=FT)
             if device.type == "cuda" and FT["checkpoint"]:
                 encoder.checkpoint_activations()
             train(encoder, slides, device, run_dir, 2 if args.smoke else None)

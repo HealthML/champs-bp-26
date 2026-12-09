@@ -527,7 +527,7 @@ def build(tag, run_dir, args, tuned=True):
     total = sum(p.numel() for p in encoder.parameters())
     trainable = sum(p.numel() for p in encoder.parameters() if p.requires_grad)
     print(f"{tag} on {device}: {total / 1e6:.0f}M weights, {trainable / 1e6:.1f}M trainable")
-    note(run_dir, weights=total, trainable=trainable, config=FT)
+    note(run_dir, weights=total, trainable=trainable)
     return encoder, device
 
 
@@ -581,6 +581,7 @@ def main():
     if {"train", "embed"} & set(args.steps):
         encoder, device = build(run, run_dir, args)
         if "train" in args.steps:
+            note(run_dir, config=FT)  # the training settings; later embedding calls keep them
             if device.type == "cuda" and FT["checkpoint"]:
                 encoder.checkpoint_activations()
             head = Attention(encoder.dim, y.shape[1]).to(device)

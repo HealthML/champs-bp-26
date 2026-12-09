@@ -170,6 +170,7 @@ def main():
         slides, _, _ = ft.cohort(args.smoke or None)
         student, device = ft.build(run, run_dir, args)
         if "train" in args.steps:
+            ft.note(run_dir, config=FT)
             train(student, slides, device, run_dir, 2 if args.smoke else None)
         saved = torch.load(run_dir / "tuned.pt", map_location=device)
         print(student.load_state_dict(saved["encoder"]), saved["val"])
