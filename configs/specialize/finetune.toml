@@ -6,6 +6,7 @@ coords_encoder = "virchow2"     # tile coordinates and the cached tile sample co
 source = "auto"                 # tiles from the JPEG cache when a slide is in it; "wsi": always the slide
 scratch = "/sc/scratch"         # tile embeddings of a run go to <scratch>/<user>/specialize if it exists
 design = "fivefold"             # "loso_nested": fold k holds out one site (0 Bangladesh ... 6 South Africa)
+                                # "full": the fold's test cases are trained on too; one encoder for use, not scored
 fold = 0                        # tuned on this fold's training split, scored on its test split
 seed = 0
 case_clean = 0                  # 1: no slide of a validation or test case of either organ is trained on

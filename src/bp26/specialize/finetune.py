@@ -297,8 +297,10 @@ def cohort(limit=None):
         np.zeros((len(slides), len(labels)), np.float32),
     )
     slides["split"], slides["wsi"] = "", ""
+    full = FT["design"] == "full"  # one encoder for use: the fold's test cases are trained on too
     for organ in CFG["findings"]:
-        frame = folds(organ, FT["design"])[FT["fold"]].set_index("slide_id")
+        frame = folds(organ, "fivefold" if full else FT["design"])[FT["fold"]]
+        frame = frame.set_index("slide_id")
         rows = slides.index[slides.slide_id.isin(frame.index) & (slides.organ == organ)]
         ids = slides.slide_id[rows]
         slides.loc[rows, "split"] = frame.split[ids].to_numpy()
@@ -307,6 +309,8 @@ def cohort(limit=None):
             if o == organ:
                 y[rows, j] = frame[f"label_{f}"][ids].fillna(0).to_numpy()
                 mask[rows, j] = frame[f"mask_{f}"][ids].to_numpy()
+    if full:
+        slides.loc[slides.split == "test", "split"] = "train"
     if FT["case_clean"]:  # the organs' folds are independent: a case tested in one organ can be
         # in the other organ's training split. Keep every slide of such a case out of training.
         held = set(slides.case_id[slides.split.isin(["val", "test"])])
@@ -490,6 +494,8 @@ def score(tag, kind, attention=True):
     np.save(target / f"{kind}_mean{t}.npy", mean)
     name = f"{tag}_{kind}_{t}tiles_fold{fold}"
     design = FT["design"]
+    if design == "full":  # no test split is left: the embedding is for use, not for scoring
+        return
     evaluate(name, ids, mean, designs=(design,), only_fold=fold, meta=design == "fivefold")
     if attention:
         torch.set_num_threads(FT["workers"])
