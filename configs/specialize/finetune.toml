@@ -5,6 +5,7 @@ data_root = "/sc/projects/sci-lippert/champs"
 coords_encoder = "virchow2"     # tile coordinates and the cached tile sample come from this run
 source = "auto"                 # tiles from the JPEG cache when a slide is in it; "wsi": always the slide
 scratch = "/sc/scratch"         # tile embeddings of a run go to <scratch>/<user>/specialize if it exists
+design = "fivefold"             # "loso_nested": fold k holds out one site (0 Bangladesh ... 6 South Africa)
 fold = 0                        # tuned on this fold's training split, scored on its test split
 seed = 0
 init = ""                       # weights of an earlier run to start from (a tuned.pt)

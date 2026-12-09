@@ -293,7 +293,7 @@ def cohort(limit=None):
     )
     slides["split"], slides["wsi"] = "", ""
     for organ in CFG["findings"]:
-        frame = folds(organ, "fivefold")[FT["fold"]].set_index("slide_id")
+        frame = folds(organ, FT["design"])[FT["fold"]].set_index("slide_id")
         rows = slides.index[slides.slide_id.isin(frame.index) & (slides.organ == organ)]
         ids = slides.slide_id[rows]
         slides.loc[rows, "split"] = frame.split[ids].to_numpy()
@@ -480,12 +480,13 @@ def score(tag, kind, attention=True):
     slides.to_csv(target / "slides.csv", index=False)
     np.save(target / f"{kind}_mean{t}.npy", mean)
     name = f"{tag}_{kind}_{t}tiles_fold{fold}"
-    evaluate(name, ids, mean, designs=("fivefold",), only_fold=fold)
+    design = FT["design"]
+    evaluate(name, ids, mean, designs=(design,), only_fold=fold, meta=design == "fivefold")
     if attention:
         torch.set_num_threads(FT["workers"])
         args = SimpleNamespace(
             encoder=str(path),
-            designs=["fivefold"],
+            designs=[design],
             only_fold=fold,
             hidden=256,
             tiles=64,
