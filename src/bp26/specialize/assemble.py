@@ -7,11 +7,12 @@ comes from the encoder that had it in the test split.
 """
 
 import argparse
+from functools import cache
 
 import numpy as np
 import pandas as pd
 
-from bp26.specialize.probe import CFG, OUT, folds, record
+from bp26.specialize.probe import CFG, OUT, evaluate, folds, record
 
 
 def join_predictions(tag, kind, tiles, fold_ids, suffix=""):
@@ -47,6 +48,16 @@ def out_of_fold(tag, kind, tiles, fold_ids):
     print(target, out.shape, slides.test_fold.value_counts().sort_index().to_dict())
 
 
+def probe_per_fold(tag, kind, tiles, fold_ids):
+    """Linear probe and metadata readout over the folds, each fold on its own encoder."""
+    slides = pd.read_csv(OUT / "embeddings" / f"{tag}_fold{fold_ids[0]}" / "slides.csv")
+    load = cache(
+        lambda k: np.load(OUT / "embeddings" / f"{tag}_fold{k}" / f"{kind}_mean{tiles}.npy")
+    )
+    name = f"{tag}_{len(fold_ids)}folds_{kind}_{tiles}tiles"
+    evaluate(name, list(slides.slide_id), lambda organ, design, k: load(k), designs=("fivefold",))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("tag")
@@ -54,6 +65,9 @@ if __name__ == "__main__":
     parser.add_argument("--tiles", type=int, default=24)
     parser.add_argument("--folds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     args = parser.parse_args()
-    for suffix in ("", "_attention_direct"):
-        join_predictions(args.tag, args.kind, args.tiles, args.folds, suffix)
+    join_predictions(args.tag, args.kind, args.tiles, args.folds, "_attention_direct")
+    if len(args.folds) == 5:
+        probe_per_fold(args.tag, args.kind, args.tiles, args.folds)
+    else:
+        join_predictions(args.tag, args.kind, args.tiles, args.folds)
     out_of_fold(args.tag, args.kind, args.tiles, args.folds)
