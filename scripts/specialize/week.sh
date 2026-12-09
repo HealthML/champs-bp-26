@@ -2,8 +2,8 @@
 # The GPU runs agreed for 9 to 13 Dec 2026, one stage per call. Run from the repo root:
 #   bash scripts/specialize/week.sh <stage> [model]
 # DRY=1 prints the queue commands instead of submitting. Every stage needs Ivaylo's go-ahead.
-# Fair use: two lanes, so at most two jobs at once; no B200. Large encoders run on an
-# RTX PRO 6000, small ones on an A100.
+# Fair use: two lanes, so at most two jobs at once; no B200. Large encoders take the first
+# free A100 or RTX PRO 6000, small ones an A100.
 # Stage     what it answers                                               jobs  limit per job
 # encoders  Virchow2 and H-optimus-0 as starting encoders, fold 0         2     2 h
 # folds     five folds of the chosen encoder, 128 patches                 5     4 h
@@ -18,13 +18,14 @@ MODEL=${2:-kaiko-ai/midnight}
 RECIPE="lora_targets=all epochs=3 case_clean=1 train_minutes=150"
 SMALL="model=MountSinaiCompPath/SP22M case_clean=1 eval_tiles=128 embed_slides=16"
 S=/sc/scratch/$USER/specialize
-LARGE_GPU=gpu:rtx_pro_6000:1
-SMALL_GPU=gpu:a100:1
+NODES='ARCH:X86&GLB_SCRATCH'
+LARGE_NODES="$NODES&(GPU_SKU:A100|GPU_SKU:RTXPRO6000)"
+SMALL_NODES="$NODES&GPU_SKU:A100"
 q() {
-  if [ -n "${DRY:-}" ]; then echo "GRES=$GRES queue.sh $*"; else bash scripts/specialize/queue.sh "$@"; fi
+  if [ -n "${DRY:-}" ]; then echo "CONSTRAINT=$CONSTRAINT queue.sh $*"; else bash scripts/specialize/queue.sh "$@"; fi
 }
-large() { GRES=$LARGE_GPU q "$@"; }
-small() { GRES=$SMALL_GPU q "$@"; }
+large() { CONSTRAINT=$LARGE_NODES q "$@"; }
+small() { CONSTRAINT=$SMALL_NODES q "$@"; }
 case $STAGE in
   encoders)
     lane=1

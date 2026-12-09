@@ -96,6 +96,16 @@ PRESETS = {
         "arch": ("vit_base_patch16_224", {"num_classes": 0}),
         "file": ("pytorch_model.bin", "encoder."),
     },
+    # ViT-Ti/16 with 5.5M weights, pretrained on ImageNet (Apache-2.0): the smallest student.
+    "timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k": {
+        "mean": (0.5, 0.5, 0.5),
+        "std": (0.5, 0.5, 0.5),
+        "skip": 0,
+        "embed": "cls+mean",
+        "timm": {},
+        "arch": ("vit_tiny_patch16_224", {"num_classes": 0}),
+        "file": ("pytorch_model.bin", ""),
+    },
     # ViT-L/16 with 303M weights (Owkin non-commercial licence, not gated).
     "owkin/phikon-v2": {**IMAGENET, "skip": 0, "embed": "cls"},
 }
@@ -146,7 +156,9 @@ class Encoder(nn.Module):
                 file, prefix = self.preset["file"]
                 repo = name.removeprefix("hf-hub:")
                 state = torch.load(hf_hub_download(repo, file), map_location="cpu")
-                self.vit.load_state_dict({k.removeprefix(prefix): v for k, v in state.items()})
+                state = {k.removeprefix(prefix): v for k, v in state.items()}
+                # a classification head in the file has no place in the encoder
+                self.vit.load_state_dict({k: v for k, v in state.items() if k[:5] != "head."})
             layers, width = self.vit.blocks, self.vit.embed_dim
         else:
             from transformers import AutoModel
@@ -416,8 +428,10 @@ def train(encoder, head, slides, y, mask, device, run_dir, max_steps=None):
                 loss = masked_bce(head(emb.float()), target.to(device), keep.to(device))
             opt.zero_grad()
             loss.backward()
-            if step == 0 and named and not any(
-                p.grad is not None and p.grad.abs().sum() > 0 for _, p in named
+            if (
+                step == 0
+                and named
+                and not any(p.grad is not None and p.grad.abs().sum() > 0 for _, p in named)
             ):
                 raise RuntimeError("the encoder receives no gradient: it would stay untouched")
             opt.step()
