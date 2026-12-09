@@ -21,7 +21,8 @@ export PYTHONPATH="$PWD/src"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 PIXI="$HOME/.pixi/bin/pixi run --frozen --manifest-path $REPO/pyproject.toml"
 MODULE="bp26.specialize.${MODULE:-finetune}"
-# STEPS and SCORE choose the GPU steps and the scoring steps (see --steps of the module).
+# STEPS and SCORE choose the GPU steps and the scoring steps (see --steps of the module);
+# SCORE=none skips scoring.
 $PIXI -e finetune-gpu python -m "$MODULE" --steps ${STEPS:-train embed} "$@"
 # The fixed evaluation writes parquet, which only the default environment can do.
-$PIXI python -m "$MODULE" --steps ${SCORE:-score} "$@"
+[ "${SCORE:-score}" = none ] || $PIXI python -m "$MODULE" --steps ${SCORE:-score} "$@"

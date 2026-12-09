@@ -438,6 +438,26 @@ def embed(encoder, slides, device, path, run_dir):
     )
 
 
+@torch.no_grad()
+def bench(encoder, device, run_dir, batch=256, rounds=20):
+    """Forward speed of the encoder alone: tiles per second on this device, half precision."""
+    encoder.eval()
+    x = torch.randn(batch, 3, 224, 224, device=device)
+    with autocast(device):
+        encoder(x)  # warm-up
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        start = time.time()
+        for _ in range(rounds):
+            encoder(x)
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+    speed = round(batch * rounds / (time.time() - start))
+    name = torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu"
+    print(f"{speed} tiles/s on {name}", flush=True)
+    note(run_dir, forward_tiles_per_second=speed, forward_device=name)
+
+
 def tiles_path(tag, kind) -> Path:
     """Tile embeddings are large and temporary: on scratch when the node has it."""
     scratch = Path(FT["scratch"]) / os.environ.get("USER", "")
@@ -508,7 +528,8 @@ def main():
         "--steps",
         nargs="+",
         default=["train", "embed", "score"],
-        help="train, embed, score; frozen and score-frozen do the same for the untouched encoder",
+        help="train, embed, score; frozen and score-frozen do the same for the untouched encoder; "
+        "bench times its forward pass",
     )
     parser.add_argument("--fold", type=int, default=FT["fold"])
     parser.add_argument("--model", default=FT["model"], choices=list(PRESETS))
@@ -536,6 +557,11 @@ def main():
     if {"train", "embed", "frozen"} & set(args.steps):
         slides, y, mask = cohort(args.smoke or None)
         print(run, slides.split.value_counts().to_dict(), flush=True)
+    if "bench" in args.steps:  # forward speed of the untouched encoder
+        frozen_dir = OUT / "finetune" / frozen_tag
+        frozen_dir.mkdir(exist_ok=True)
+        encoder, device = build(frozen_tag, frozen_dir, args, tuned=False)
+        bench(encoder, device, frozen_dir, 8 if args.smoke else 256, 2 if args.smoke else 20)
     if "frozen" in args.steps:  # the untouched encoder, once per model: the same for every fold
         frozen_dir = OUT / "finetune" / frozen_tag
         frozen_dir.mkdir(exist_ok=True)
