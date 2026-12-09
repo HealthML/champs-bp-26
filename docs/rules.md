@@ -18,7 +18,9 @@ Current conventions only. Edit in place; history lives in Git.
 
 - Code: `src/bp26/`. Experiment settings: `configs/`. Exploration: `notebooks/`.
 - `data/`, `outputs/`, `checkpoints/` and `logs/` are gitignored; never commit data.
-- The CHAMPS dataset share is read-only.
+- The CHAMPS dataset share is primarily read-only. Write there only large results that do not
+  fit a home directory or that the team needs, in a clear folder structure with a README.
+  Never delete, move or overwrite anything there without approval.
 
 ## Code quality
 
