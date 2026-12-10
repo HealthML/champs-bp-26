@@ -66,15 +66,8 @@ class Reader:
         self.level = self.slide.get_best_level_for_downsample(self.size / 224 + 0.01)
         self.side = round(self.size / self.slide.level_downsamples[self.level])
         self.chunks = range(0, len(self.coords), CHUNK)
-        self.cold = row.wsi if row.wsi.endswith(".ndpi") else ""
 
     def read(self, start):
-        if self.cold:  # NDPI decoding seeks through the file in small reads, which the network
-            # file system answers slowly: one pass from start to end puts it into the page cache
-            with open(self.cold, "rb") as handle:
-                while handle.read(1 << 26):
-                    pass
-            self.cold = ""
         tiles = [
             np.asarray(
                 self.slide.read_region((int(x), int(y)), self.level, (self.side, self.side))
