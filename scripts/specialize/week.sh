@@ -11,6 +11,7 @@
 # sites     the gain on a site the encoder never saw, all seven sites     7     2.5 h
 # seeds     two more training seeds of both models on fold 0              2+2   4 h / 1.5 h
 # full      one encoder and one SP22M trained on all cases, for use       1+1   4 h / 1.5 h
+# allpatches  every patch of every slide, large and small model (step 5)  5     12 h, 32 CPUs
 # After `folds` and `distill`: python -m bp26.specialize.assemble final --tiles 128
 set -euo pipefail
 STAGE=${1:?stage}
@@ -59,5 +60,12 @@ case $STAGE in
     large 1 04:00:00 -- --model $MODEL --tag final_full --eval-tiles 128 --set design=full $RECIPE
     small 1 01:30:00 MODULE=distill -- --tag sp22m_final_full \
       --set $SMALL design=full teacher=$S/final_full_fold0/tiles_tuned_128.npy ;;
+  allpatches)
+    for k in 0 1 2 3 4; do
+      export FOLD=$k RUNS="final sp22m_final" NAMES="virchow2_lora sp22m_from_virchow2_lora"
+      if [ -n "${DRY:-}" ]; then echo "FOLD=$k sbatch -J sp-l$((k % 2 + 1)) embed_all.sbatch"; continue; fi
+      bash scripts/specialize/submit.sh -J sp-l$((k % 2 + 1)) --dependency=singleton \
+        scripts/specialize/embed_all.sbatch
+    done ;;
   *) echo "unknown stage $STAGE" >&2; exit 1 ;;
 esac
