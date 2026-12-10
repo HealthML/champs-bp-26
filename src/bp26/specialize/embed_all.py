@@ -54,8 +54,7 @@ def test_slides(fold):
 
 class Reader:
     """Patches of one slide, chunk by chunk in grid-row order: NDPI files decode a full-width
-    strip per read, which patches of the same row share through the decode cache. OpenSlide
-    handles may be read from several threads."""
+    strip per read, which patches of the same row share through the decode cache."""
 
     def __init__(self, row):
         with h5py.File(row.coords_path) as handle:
@@ -67,8 +66,15 @@ class Reader:
         self.level = self.slide.get_best_level_for_downsample(self.size / 224 + 0.01)
         self.side = round(self.size / self.slide.level_downsamples[self.level])
         self.chunks = range(0, len(self.coords), CHUNK)
+        self.cold = row.wsi if row.wsi.endswith(".ndpi") else ""
 
     def read(self, start):
+        if self.cold:  # NDPI decoding seeks through the file in small reads, which the network
+            # file system answers slowly: one pass from start to end puts it into the page cache
+            with open(self.cold, "rb") as handle:
+                while handle.read(1 << 26):
+                    pass
+            self.cold = ""
         tiles = [
             np.asarray(
                 self.slide.read_region((int(x), int(y)), self.level, (self.side, self.side))
@@ -81,29 +87,34 @@ class Reader:
 
 
 def chunks_of(slides, workers):
-    """(slide number, reader, chunk start, pixels) in completion order; a few slides are open at
-    a time so that small slides do not leave reader threads idle."""
-    todo = ((i, row) for i, row in enumerate(slides.itertuples()))
+    """(slide number, reader, chunk start, pixels) in completion order. Each open slide is read
+    by one thread, chunk after chunk: parallel reads of one NDPI file evict each other's strips
+    from the decode cache and are four times slower than one thread alone."""
+    todo = iter(enumerate(slides.itertuples()))
     pending = {}
     with ThreadPoolExecutor(workers) as pool:
         while True:
-            while len(pending) < 3 * workers and (item := next(todo, None)) is not None:
+            while len(pending) < workers and (item := next(todo, None)) is not None:
                 i, row = item
                 try:
                     reader = Reader(row)
                 except Exception as error:  # noqa: BLE001  an unreadable slide is reported, not fatal
                     yield i, None, 0, f"{type(error).__name__}: {error}"
                     continue
-                for start in reader.chunks:
-                    pending[pool.submit(reader.read, start)] = (i, reader, start)
+                if len(reader.chunks):
+                    pending[pool.submit(reader.read, 0)] = (i, reader, 0)
             if not pending:
                 return
             for future in wait(pending, return_when=FIRST_COMPLETED)[0]:
-                i, reader, start = pending.pop(future)
+                i, reader, at = pending.pop(future)
                 try:
-                    yield i, reader, start, future.result()
+                    pixels = future.result()
                 except Exception as error:  # noqa: BLE001
-                    yield i, None, start, f"{type(error).__name__}: {error}"
+                    yield i, None, at, f"{type(error).__name__}: {error}"
+                    continue
+                if at + CHUNK < len(reader.coords):
+                    pending[pool.submit(reader.read, at + CHUNK)] = (i, reader, at + CHUNK)
+                yield i, reader, at, pixels
 
 
 def write(path, features, reader, facts):
@@ -127,6 +138,7 @@ def main():
     parser.add_argument("--limit", type=int, default=0, help="only the first N slides")
     parser.add_argument("--workers", type=int, default=len(os.sched_getaffinity(0)))
     parser.add_argument("--bench", action="store_true", help="read only: patches per second")
+    parser.add_argument("--suffix", default="", help="only slides of this file type, e.g. .ndpi")
     args = parser.parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     slides = test_slides(args.fold)
@@ -134,7 +146,7 @@ def main():
     for target in targets:
         target.mkdir(parents=True, exist_ok=True)
     done = [all((t / f"{s}.h5").exists() for t in targets) for s in slides.slide_id]
-    slides = slides[~np.array(done)].reset_index(drop=True)
+    slides = slides[~np.array(done) & slides.wsi.str.endswith(args.suffix)].reset_index(drop=True)
     slides = slides.head(args.limit) if args.limit else slides
     ndpi = int(slides.wsi.str.endswith(".ndpi").sum())
     print(
