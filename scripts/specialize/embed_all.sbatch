@@ -15,6 +15,7 @@
 # encoder, into one HDF5 per slide on the CHAMPS share. Reading the slides is the limit (about
 # 9 patches per second and CPU), hence 32 CPUs. A job that runs out of time continues where it
 # stopped when submitted again. Submit through scripts/specialize/week.sh allpatches.
+# MODEL_FOLD=0 embeds with the runs of fold 0 instead: the encoders trained on all cases.
 set -euo pipefail
 umask 027
 REPO="$PWD"
@@ -22,4 +23,4 @@ cd "${SNAP:-$REPO}"
 export PYTHONPATH="$PWD/src"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 "$HOME/.pixi/bin/pixi" run --frozen --manifest-path "$REPO/pyproject.toml" -e finetune-gpu \
-  python -m bp26.specialize.embed_all --fold "$FOLD" --runs $RUNS --names $NAMES
+  python -m bp26.specialize.embed_all --fold "$FOLD" ${MODEL_FOLD:+--model-fold $MODEL_FOLD} --runs $RUNS --names $NAMES

@@ -7,9 +7,11 @@ over all its patches. A test fold is pooled once all its slides are embedded.
     python -m bp26.specialize.pool_all score --names virchow2_lora virchow2
 
 `virchow2` is the frozen encoder (Trident files on the share). A slide of the other models was
-embedded by the model of the fold that tests it, so one array mixes five models. Output in
-outputs/specialize/embeddings/<name>_all_patches/: slides.csv, {mean,max,patches}_fold<k>.npy,
-and after `score` the joined mean.npy and max.npy in the row order of slides.csv.
+embedded by the model of the fold that tests it, so one array mixes five models. Folders ending in
+`_allcases` hold one model trained on all cases: use them for the metadata, not to score findings.
+Output in outputs/specialize/embeddings/<name>_all_patches/: slides.csv,
+{mean,max,patches}_fold<k>.npy, and after `score` the joined mean.npy and max.npy in the row order
+of slides.csv.
 """
 
 import argparse

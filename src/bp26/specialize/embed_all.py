@@ -3,7 +3,8 @@
 Each slide is embedded by the encoders of the fold that tests it, so no encoder has seen its
 labels. One HDF5 per slide and encoder, like the frozen embeddings on the share: `features`
 (patches, dim) float16 and `coords` (patches, 2) at level 0. Existing files are never rewritten,
-so an interrupted job continues where it stopped.
+so an interrupted job continues where it stopped. `--model-fold K` takes the runs of fold K for
+every slide instead: one encoder trained on all cases (`design=full`), for use, not for scoring.
 
     python -m bp26.specialize.embed_all --fold 0 --runs final sp22m_final \
         --names midnight12k_lora sp22m_distilled [--out DIR] [--limit N] [--bench]
@@ -124,7 +125,10 @@ def write(path, features, reader, facts):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fold", type=int, required=True)
+    parser.add_argument("--fold", type=int, required=True, help="embed this fold's test slides")
+    parser.add_argument(
+        "--model-fold", type=int, help="with the runs of this fold (default: --fold)"
+    )
     parser.add_argument("--runs", nargs="+", required=True, help="run tags, e.g. final sp22m_final")
     parser.add_argument("--names", nargs="+", required=True, help="folder name per run")
     parser.add_argument("--out", default=str(SHARE), help="parent of the folders")
@@ -134,6 +138,7 @@ def main():
     parser.add_argument("--suffix", default="", help="only slides of this file type, e.g. .ndpi")
     args = parser.parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model_fold = args.fold if args.model_fold is None else args.model_fold
     slides = test_slides(args.fold)
     targets = [Path(args.out) / name for name in args.names]
     for target in targets:
@@ -146,7 +151,7 @@ def main():
         f"fold {args.fold}: {len(slides)} slides to embed ({ndpi} NDPI), {args.workers} readers",
         flush=True,
     )
-    encoders = [] if args.bench else [load_run(f"{r}_fold{args.fold}", device) for r in args.runs]
+    encoders = [] if args.bench else [load_run(f"{r}_fold{model_fold}", device) for r in args.runs]
     parts, left, start, patches, failed = {}, {}, time.time(), 0, 0
     for i, reader, at, pixels in chunks_of(slides, args.workers):
         if reader is None:
@@ -166,7 +171,7 @@ def main():
                 if args.bench:
                     break
                 features = np.concatenate([parts[i][a][k] for a in sorted(parts[i])])
-                facts = {"run": f"{run}_fold{args.fold}", "fold": args.fold}
+                facts = {"run": f"{run}_fold{model_fold}", "fold": args.fold}
                 write(target / f"{slides.slide_id[i]}.h5", features, reader, facts)
             parts.pop(i, None)
             if len(left) % 20 == 0:
