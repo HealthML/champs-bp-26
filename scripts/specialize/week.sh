@@ -8,7 +8,7 @@
 # encoders  Virchow2 and H-optimus-0 as starting encoders, fold 0         2     2 h
 # folds     five folds of the chosen encoder, 128 patches                 5     4 h
 # distill   one SP22M per fold from the encoders of `folds`               5     1.5 h
-# sites     the gain on a site the encoder never saw, all seven sites     7     2.5 h
+# sites     the gain on a site the encoder never saw, all seven sites     7     3.5 h
 # seeds     two more training seeds of both models on fold 0              2+2   4 h / 1.5 h
 # full      one encoder and one SP22M trained on all cases, for use       1+1   4 h / 1.5 h
 # allpatches  every patch of every slide, large and small model (step 5)  5     12 h, 32 CPUs
@@ -46,7 +46,7 @@ case $STAGE in
     done ;;
   sites)
     for k in 0 1 2 3 4 5 6; do
-      large $((k % 2 + 1)) 02:30:00 -- --fold $k --model $MODEL --tag loso \
+      large $((k % 2 + 1)) 03:30:00 -- --fold $k --model $MODEL --tag loso --eval-tiles 128 \
         --set design=loso_nested $RECIPE
     done ;;
   seeds)
