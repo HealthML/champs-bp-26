@@ -266,6 +266,7 @@ def train(name, source, args):
             pd.concat(long).to_csv(part, index=False)
             part.rename(target / f"{organ}_fold{k}.csv")  # written last: marks the fold as done
             print(f"{name} {organ} fold {k}: {facts}", flush=True)
+        del data  # free this organ's patches before the next organ is loaded
 
 
 def score(name, source, args):
