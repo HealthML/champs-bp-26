@@ -6,10 +6,13 @@ import unittest
 from pathlib import Path
 
 import h5py
+import lance
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 
 from bp26.inference.meanpool import DIMENSION, export, pool_bag, select_slides
+from bp26.probing.patches import from_lance
 
 
 class MeanPoolTests(unittest.TestCase):
@@ -67,6 +70,47 @@ class MeanPoolTests(unittest.TestCase):
             stream.write("\n")
         with self.assertRaisesRegex(ValueError, "Resume identity"):
             export(self.index, out, self.row["resolution"])
+
+    def write_lance(self, ids, dim=2):
+        table = pa.table(
+            {
+                "slide_id": ids,
+                "feature_path": ["one.h5", str(self.root / "two.h5"), "old.h5"],
+                "n_patches": [2, 4, 6],
+                "mean": pa.array([[2, 3], [3, 5], [6, 8]], type=pa.list_(pa.float32(), 2)),
+                "max": pa.array([[4, 5], [5, 6], [7, 9]], type=pa.list_(pa.float32(), 2)),
+            },
+            metadata={b"encoder": b"other", b"dim": str(dim).encode()},
+        )
+        lance.write_dataset(table, str(self.root / "other.lance"))
+
+    def test_lance_follows_requested_order_and_excludes_stale_paths(self):
+        row = dict(self.row, encoder="other")
+        rows = [
+            self.row,
+            dict(row, path="one.h5"),
+            dict(row, slide_id="S2", path="two.h5"),
+            dict(row, slide_id="S3", path="old.h5"),
+            dict(row, slide_id="S3", path="new.h5", timestamp="2026-10-02"),
+        ]
+        pd.DataFrame(rows).to_csv(self.index, index=False)
+        self.write_lance(["S1", "S2", "S3"])
+        ids = pd.Series(["absent", "S2", "S1", "S3"], index=[6, 8, 1, 4])
+        pools = from_lance(self.root, self.index, row["resolution"], "other", ids)
+        np.testing.assert_equal(pools["mean"][1:3], [[3, 5], [2, 3]])
+        np.testing.assert_equal(pools["max"][1:3], [[5, 6], [4, 5]])
+        for values in pools.values():
+            self.assertTrue(np.isnan(values[[0, 3]]).all())
+
+    def test_lance_rejects_duplicate_ids(self):
+        self.write_lance(["S1", "S1", "S3"])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            from_lance(self.root, self.index, self.row["resolution"], "other", pd.Series(["S1"]))
+
+    def test_lance_rejects_incorrect_dimension(self):
+        self.write_lance(["S1", "S2", "S3"], dim=3)
+        with self.assertRaisesRegex(ValueError, "dimension"):
+            from_lance(self.root, self.index, self.row["resolution"], "other", pd.Series(["S1"]))
 
     def test_invalid_bags_fail_without_marking_complete(self):
         with h5py.File(self.bag, "a") as handle:

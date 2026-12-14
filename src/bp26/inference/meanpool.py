@@ -20,10 +20,8 @@ DIMENSION = 2560
 DEFAULT_CONFIG = Path(__file__).resolve().parents[3] / "configs/embeddings/virchow2_meanpool.toml"
 
 
-def select_slides(index_path: Path, resolution: str) -> pd.DataFrame:
-    """
-    Select newest usable indexed bags (Virchow2 and correct resolution), without organ or stain filtering.
-    """
+def select_slides(index_path: Path, resolution: str, encoder: str = "virchow2") -> pd.DataFrame:
+    """Select newest usable indexed bags for one encoder and resolution, regardless of stain."""
 
     frame = pd.read_csv(index_path, dtype=str, keep_default_na=False)
     required = {"encoder", "resolution", "slide_id", "path", "timestamp", "refused", "id_conflict"}
@@ -32,7 +30,7 @@ def select_slides(index_path: Path, resolution: str) -> pd.DataFrame:
         raise ValueError(f"Feature index lacks {sorted(missing)}")
 
     frame = frame.loc[
-        frame.encoder.eq("virchow2")
+        frame.encoder.eq(encoder)
         & frame.resolution.eq(resolution)
         & frame.refused.eq("")
         & frame.id_conflict.str.lower().isin(["false", "0", ""])

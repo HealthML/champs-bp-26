@@ -51,6 +51,63 @@ manifest suffices. Use `--limit` with a separate `--out` for a smoke test.
 **Headless browser.** `bp26.browser.chromium()` launches Chromium for screenshots, PDFs and UI
 checks on the cluster nodes (see [eda_report.py](src/bp26/eda_report.py) for an example).
 
+## Linear probes
+
+Use a private checkout under `$HOME` on SCI. Keep inputs on the share and all results in
+your home. Request a CPU shell from the login node, then run setup and checks there.
+
+```bash
+srun -A sci-lippert-bp2026cl1 -p pot-hpi-cpu-interactive --cpus-per-task=4 --mem=16G --time=01:00:00 --pty bash
+cd ~/champs-linear-probes
+export PATH="$PWD/bin:$HOME/.pixi/bin:$PATH"
+pixi install --locked
+pixi run --frozen python -m unittest discover -s tests -p test_probing.py
+umask 077
+mkdir -p logs
+sbatch scripts/probing.sbatch --check-only --targets site scanner country age_group sex organ
+```
+
+Inspect `outputs/probing/<job-id>/{run.json,classes.csv}` before continuing. Check the
+export README, patient coverage and class definitions. The documented export covers lung
+and liver. `site` is the source folder and `country` uses demographic `site_iso_code`.
+Scanner groups use OpenSlide format detection and inventory spacing (Aperio, Hamamatsu
+0.22 or 0.44 µm/px). `slide_source` records SITE/CPL. The binary sex comparison includes
+only recorded Male/Female. Stain requires explicit labels. BP26 `case_id` already contains
+patient IDs. Slide IDs are matched verbatim, excluding missing or duplicated IDs.
+For study-level IDs replace `patient_column` with `mapping` (CSV with `study_id` and
+`champs_deid`) in a copy of [the config](configs/probing.toml)
+and pass `--config configs/probing.local.toml`.
+
+```bash
+sbatch scripts/probing.sbatch                       # first run, frozen Virchow2 mean → site
+# After reviewing the first run, submit comparisons separately as needed
+sbatch scripts/probing.sbatch --targets scanner country age_group sex
+sbatch scripts/probing.sbatch --targets site scanner age_group sex organ --poolings mean max \
+    --encoders virchow2 virchow2_lora sp22m_from_virchow2_lora vit5m_from_virchow2_lora
+sbatch scripts/probing.sbatch --targets site scanner age_group sex organ --poolings mean max \
+    --encoders virchow2 hoptimus0 hoptimus1 uni_v2 conch_v15 musk resnet50
+sbatch scripts/probing.sbatch --organ lung --targets scanner site age_group sex --within site scanner
+```
+
+Each invocation intersects finite vectors by slide before splitting. Per target and cohort,
+all models share five patient-grouped folds across organs. Training alone determines
+scaling, inverse class weights and the majority class. L2 is fixed. Each restriction gets
+one random control matched by patient counts and slides per target class per patient.
+Check `run.json` for unmatched groups and folds lacking any class.
+
+`comparison.csv` gives slide-level balanced accuracy (fold mean, SD and pooled score),
+majority baseline, chance (1/K), counts and a split hash. Compare models on matching hashes.
+`folds.csv` gives individual scores. PNGs show the gain over chance. Record reported runs
+in [experiments.md](docs/experiments.md). Decodability alone cannot establish shortcut use.
+
+Add frozen encoders under `[sources]` with the exact index name and `lance = true`
+for indexed Lance exports, or use `dir` with `slides.csv` and aligned `mean.npy` /
+`max.npy`. Point `attention_dir` at a private directory with `attention.npy` and its own
+`slides.csv`. Set `attention_training = "independent"`
+only after verifying that training and selection excluded the whole cohort. Supervised
+CHAMPS attention is excluded. Treat mixed fold models (`oof`) and in-sample
+`_allcases` as descriptive metadata analyses. This tool does not score findings.
+
 ## Layout
 
 | Path | Contents |

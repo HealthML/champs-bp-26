@@ -35,7 +35,7 @@ def cohort_slides() -> pd.DataFrame:
     return pd.concat(parts)[["slide_id", "case_id", "organ", *META]].reset_index(drop=True)
 
 
-def fit_linear(x, y, mask, l2, multiclass=False, iters=80, init=None):
+def fit_linear(x, y, mask, l2, multiclass=False, iters=80, init=None, *, balanced=False):
     """L2-regularised logistic (masked multi-label) or softmax regression, full-batch LBFGS."""
     x = torch.as_tensor(np.ascontiguousarray(x), dtype=torch.float32)
     y = torch.as_tensor(np.array(y), dtype=torch.long if multiclass else torch.float32)
@@ -44,13 +44,14 @@ def fit_linear(x, y, mask, l2, multiclass=False, iters=80, init=None):
     b = torch.zeros(n_out) if init is None else torch.tensor(init[1])
     w.requires_grad_(), b.requires_grad_()
     mask = None if multiclass else torch.as_tensor(np.array(mask), dtype=torch.float32)
+    weights = torch.bincount(y).float().reciprocal() if multiclass and balanced else None
     opt = torch.optim.LBFGS([w, b], max_iter=iters, line_search_fn="strong_wolfe")
 
     def closure():
         opt.zero_grad()
         logits = x @ w + b
         if multiclass:
-            loss = torch.nn.functional.cross_entropy(logits, y)
+            loss = torch.nn.functional.cross_entropy(logits, y, weight=weights)
         else:
             cell = torch.nn.functional.binary_cross_entropy_with_logits(logits, y, reduction="none")
             loss = ((cell * mask).sum(0) / mask.sum(0).clamp(min=1)).sum()

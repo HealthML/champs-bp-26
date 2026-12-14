@@ -12,6 +12,7 @@ Every direct dependency and why we need it. Versions live in `pixi.lock`.
 | pillow | SVS viewer: encodes tiles, thumbnails and snapshots |
 | pandas | SVS viewer: loads the case CSVs, CPL reports and derived tables |
 | pyarrow | Parquet engine for pandas (`slide_labels.parquet`, `pigment_confirmation.parquet`) |
+| pylance | Read mean and max slide vectors from the frozen encoders' Lance exports |
 | numpy | Inference: feature arrays and pooled embeddings |
 | scikit-learn | Attention graph: PCA and t-SNE projections of slide embeddings |
 | umap-learn | Attention graph: UMAP projections of slide embeddings |

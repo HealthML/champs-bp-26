@@ -1,0 +1,50 @@
+# Run from the repository root. Start with one target and one frozen encoder.
+root = "/sc/projects/sci-lippert/champs/derived/slide_embeddings_bp26"
+slides = "slides.csv"
+# Verified against champs_deid in the mapping table for the BP26 export.
+patient_column = "case_id"
+demographics = "/sc/projects/sci-lippert/champs/level-2-deidentified-data/CHAMPS_de_identified_data/CHAMPS_deid_basic_demographics.csv"
+out = "outputs/probing"
+targets = ["site"]
+encoders = ["virchow2"]
+poolings = ["mean"]
+seed = 42
+folds = 5
+l2 = 0.1
+iterations = 80
+sex_classes = ["Male", "Female"]  # predefined binary comparison from the ticket
+inventory = "/sc/projects/sci-lippert/champs/manifest/wsi_inventory.csv"
+hamamatsu_mpp = [0.22, 0.44]
+
+# Optional extra columns from a one-row-per-slide CSV, joined by slide_id.
+# labels = "data/processed/probe_labels.csv"
+# For frozen Lance exports, verify the source bag against the feature index.
+lance_root = "/sc/projects/sci-lippert/champs/embeddings/pooled"
+feature_index = "/sc/projects/sci-lippert/champs/manifest/feature_index.csv"
+resolution = "20x_224px_0px_overlap"
+
+[columns]
+site = "site"
+country = "site_iso_code"  # from demographics
+scanner = "scanner"  # SITE/CPL is the slide source, not a scanner label
+age_group = "age_group"
+sex = "sex"
+organ = "organ"
+stain = "stain"
+
+# By default <root>/<encoder>/<pooling>.npy follows the root slides.csv.
+# Set dir and provide a local slides.csv for exports with their own row order.
+[sources]
+virchow2 = { provenance = "frozen" }
+virchow2_lora = { provenance = "oof" }
+sp22m_from_virchow2_lora = { provenance = "oof" }
+vit5m_from_virchow2_lora = { provenance = "oof" }
+virchow2_lora_allcases = { provenance = "allcases" }
+sp22m_from_virchow2_lora_allcases = { provenance = "allcases" }
+vit5m_from_virchow2_lora_allcases = { provenance = "allcases" }
+hoptimus0 = { provenance = "frozen", lance = true }
+hoptimus1 = { provenance = "frozen", lance = true }
+uni_v2 = { provenance = "frozen", lance = true, resolution = "20x_256px_0px_overlap" }
+conch_v15 = { provenance = "frozen", lance = true, resolution = "20x_512px_0px_overlap" }
+musk = { provenance = "frozen", lance = true, resolution = "20x_384px_0px_overlap" }
+resnet50 = { provenance = "frozen", lance = true, resolution = "20x_256px_0px_overlap" }
