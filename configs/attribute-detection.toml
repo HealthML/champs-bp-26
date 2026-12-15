@@ -1,0 +1,21 @@
+# Attribute detection on Virchow2 mean-pooled slide embeddings (all organs, all stains).
+# Run as a batch job: `sbatch scripts/attribute_detection.sbatch STEP` (confounds | attributes | size-control | all).
+embeddings = "/sc/projects/sci-lippert/champs/embeddings/virchow2_meanpool/slides.h5"
+slides = "/sc/projects/sci-lippert/champs/embeddings/virchow2_meanpool/slides.csv"
+inventory = "/sc/projects/sci-lippert/champs/manifest/wsi_inventory.csv"
+organ_labels = "/sc/projects/sci-lippert/champs/reports/derived/slide_labels.parquet"
+level2 = "/sc/projects/sci-lippert/champs/level-2-deidentified-data/CHAMPS_de_identified_data"
+out = "outputs/attribute-detection"
+
+# Probe: StandardScaler -> PCA -> logistic regression (balanced, sklearn default L2),
+# folds grouped by case.
+seed = 42
+folds = 5
+n_pcs = 256
+max_iter = 2000
+
+min_group = 300  # slides per class for the within-site / within-scanner probes
+min_class = 100  # slides per class for the attribute probes; rarer classes are left out
+top_causes = 8  # most frequent underlying-cause groups, "Undetermined" excluded
+size_control_draws = 5
+umap_points = 25000

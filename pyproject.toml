@@ -38,6 +38,8 @@ pdf-preview = { cmd = "python -m bp26.pdf_preview {{ args }}", args = [{ arg = "
 pca-figures = { cmd = "python -m bp26.pca_slides", description = "Build the figures of slides/pca from our liver slides (configs/pca-slides.toml)." }
 
 inference = { cmd = "python scripts/inference/predict.py", description = "Score Virchow2 bags with the stored lung/liver champion weights." }
+attribute-detection = { cmd = "python -m bp26.attribute_detection", description = "Probe slide attributes on Virchow2 embeddings; run as a batch job (scripts/attribute_detection.sbatch)." }
+attribute-detection-test = { cmd = "python -m unittest discover -s tests -p test_attribute_detection.py", description = "Check scanner/stain labels and the probe." }
 inference-test = { cmd = "python -m unittest discover -s tests -p test_inference.py", description = "Check checkpoint loading and inference." }
 
 [tool.pixi.dependencies]
