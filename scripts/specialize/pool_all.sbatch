@@ -6,9 +6,10 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
-#SBATCH --time=02:00:00
+#SBATCH --time=00:45:00
 #SBATCH --output=logs/%x-%j.out
 
+# Limit: the three runs so far took 11 to 28 minutes.
 # Step 4, CPU only: pool the all-patch embeddings of every test fold that is complete and not
 # pooled yet (mean and maximum per slide). SCORE=1 also runs the fixed evaluation, which needs
 # all five folds. Submit through scripts/specialize/submit.sh, after the embedding jobs:

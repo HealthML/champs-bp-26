@@ -6,9 +6,10 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=16G
-#SBATCH --time=00:30:00
+#SBATCH --time=00:10:00
 #SBATCH --output=logs/%x-%j.out
 
+# Limit: the one run so far took 2 minutes.
 # CPU only: error margins for the site / age / sex readout of pooled slide embeddings.
 #   NAMES="virchow2 virchow2_lora_allcases ..." bash scripts/specialize/submit.sh \
 #     scripts/specialize/read_ci.sbatch

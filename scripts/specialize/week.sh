@@ -12,7 +12,7 @@
 # seeds     two more training seeds of both models on fold 0              2+2   4 h / 1.5 h
 # full      one encoder and one SP22M trained on all cases, for use       1+1   4 h / 1.5 h
 # allpatches  every patch of every slide, large and small model (step 5)  5     12 h, 32 CPUs
-# clam      last year's CLAM-MB over all patches of each encoder, and      4     8 h, 144G
+# clam      last year's CLAM-MB over all patches of each encoder, and      4     1.25 to 3 h, 144G
 #           on the 128-patch samples to price the five-model mix
 # After `folds` and `distill`: python -m bp26.specialize.assemble final --tiles 128
 set -euo pipefail
@@ -75,9 +75,10 @@ case $STAGE in
       SOURCES="$2" bash scripts/specialize/submit.sh -J sp-l$1 --dependency=singleton --mem=$3 \
         --time=$4 scripts/specialize/clam_all.sbatch
     }
-    c 1 "virchow2" 144G 08:00:00
-    c 2 "virchow2_lora" 144G 08:00:00
-    c 2 "tiles:virchow2 tiles:final mix:final" 56G 03:00:00
-    c 1 "sp22m_from_virchow2_lora vit5m_from_virchow2_lora" 56G 06:00:00 ;;
+    # Limits: the runtimes measured on 14 Dec 2026 (1 h 40, 44 min, 56 min, 2 h 05) plus a margin.
+    c 1 "virchow2" 144G 02:30:00
+    c 2 "virchow2_lora" 144G 01:15:00
+    c 2 "tiles:virchow2 tiles:final mix:final" 56G 01:30:00
+    c 1 "sp22m_from_virchow2_lora vit5m_from_virchow2_lora" 56G 03:00:00 ;;
   *) echo "unknown stage $STAGE" >&2; exit 1 ;;
 esac
