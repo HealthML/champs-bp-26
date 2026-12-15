@@ -34,7 +34,9 @@ def run(x, meta, cfg):
     for col, name in CONTROLLED:
         for mask, tag in [(lung, "lungs only"), (lung_one_scanner, "lungs, Hamamatsu 0.44 only")]:
             m = mask & meta[col].notna().to_numpy()
-            runs.append(probe(x[m], meta[col][m], case[m], f"{name} ({tag})", cfg, cfg["min_class"]))
+            runs.append(
+                probe(x[m], meta[col][m], case[m], f"{name} ({tag})", cfg, cfg["min_class"])
+            )
     return runs
 
 

@@ -96,7 +96,9 @@ def tissue_amount(x, meta, cfg):
     y = np.log1p(meta.n_patches_h5.values)
     pred = np.zeros_like(y)
     for train, test in GroupKFold(cfg["folds"]).split(x, y, meta.case_id.values):
-        model = make_pipeline(StandardScaler(), PCA(cfg["n_pcs"], random_state=cfg["seed"]), Ridge(10.0))
+        model = make_pipeline(
+            StandardScaler(), PCA(cfg["n_pcs"], random_state=cfg["seed"]), Ridge(10.0)
+        )
         pred[test] = model.fit(x[train], y[train]).predict(x[test])
     out = {"log_n_patches_r2": round(float(r2_score(y, pred)), 3)}
     print(json.dumps(out), flush=True)
@@ -145,4 +147,3 @@ def run(x, meta, cfg, out):
         "knn": knn_purity(pcs, meta),
         "tissue_amount": tissue_amount(x, meta, cfg),
     }
-
