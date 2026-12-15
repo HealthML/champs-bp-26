@@ -7,8 +7,9 @@ Current conventions only. Edit in place; history lives in Git.
 - Pixi manages dependencies and tasks ([guide](guides/pixi.md)); Python is pinned to 3.14.
 - Add dependencies with `pixi add`, never by hand; list them in [dependencies.md](dependencies.md).
 - Compute runs as Slurm batch jobs whenever possible ([guide](guides/slurm.md)); agents propose
-  each one briefly and submit after a human OK. Interactive sessions: sparingly, short, released
-  when done.
+  each one briefly and submit after a human OK. `--time` is a measured runtime plus 20 to 50%,
+  not a guess ([how](guides/slurm.md#time-limit)). Interactive sessions: sparingly, short,
+  released when done.
 - Browser screenshots, PDFs and UI checks use `bp26.browser.chromium()` (once: `pixi run playwright install chromium`).
 - Slides use the HPI Beamer theme in `slides/hpi-template/`: `pixi run slides <deck.tex>`, check
   pages with `pixi run pdf-preview <deck.pdf>`. Reference material goes in `slides/references/`;
@@ -20,7 +21,9 @@ Current conventions only. Edit in place; history lives in Git.
 
 - Code: `src/bp26/`. Experiment settings: `configs/`. Exploration: `notebooks/`.
 - `data/`, `outputs/`, `checkpoints/` and `logs/` are gitignored; never commit data.
-- The CHAMPS dataset share is read-only.
+- The CHAMPS dataset share is primarily read-only. Write there only large results that do not
+  fit a home directory or that the team needs, in a clear folder structure with a README.
+  Never delete, move or overwrite anything there without approval.
 
 ## Code quality
 

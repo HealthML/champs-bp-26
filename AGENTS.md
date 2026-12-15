@@ -19,6 +19,11 @@ runtime, command) and submit after a quick human OK. Open an interactive session
 open: HPI SC staff warned a teammate about parallel ones. Details and limits:
 [Slurm guide](docs/guides/slurm.md).
 
+Never guess a job's runtime, in either direction: SC staff flagged our jobs for using under 10%
+of the time they requested. Look up a similar finished job (`sacct`) or time a small piece and
+scale it up, request that plus 20 to 50% as `--time`, and name the measurement in the proposal
+([how](docs/guides/slurm.md#time-limit)).
+
 Before running anything there, check it against the guide's
 [AI agents](docs/guides/slurm.md#ai-agents-on-the-cluster) section: valid Slurm (partition,
 `-A`, `--constraint=ARCH:X86` on GPU), no root installs, small requests first (`sfree`), no

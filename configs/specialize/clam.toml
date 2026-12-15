@@ -1,0 +1,16 @@
+# Attention pooling over all patches (bp26.specialize.clam_all): last year's headline model and
+# training settings, copied from champs-mits-histopathology (configs/training/trainer.yaml and
+# models/clam_mb.yaml) so that only the patch embeddings differ. Do not tune them here.
+hidden = 512            # patch projection
+attention = 256         # gated attention, one branch per finding
+dropout = 0.25
+learning_rate = 5e-5
+weight_decay = 5e-4
+warmup_epochs = 2       # linear from 1% of the learning rate, then cosine to 1e-6
+tile_dropout = 0.25     # share of a training slide's patches hidden at random
+batch = 4               # slides per optimizer step; every slide is one bag
+epochs = 30
+patience = 5            # validation epochs without a higher macro average precision
+pos_weight_max = 100.0  # kept negatives over kept positives per finding, capped
+clip = 1.0              # gradient norm
+seed = 42

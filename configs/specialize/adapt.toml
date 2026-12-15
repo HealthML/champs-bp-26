@@ -1,0 +1,3 @@
+# Label-free adaptation (bp26.specialize.adapt): overrides of finetune.toml.
+lr_lora = 1e-4
+stain_jitter = 0.05             # of the hard view

@@ -76,7 +76,7 @@ the shell to release the node.
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
-#SBATCH --time=12:00:00
+#SBATCH --time=12:00:00           # measured runtime plus a margin, see "Time limit"
 #SBATCH --output=logs/%x-%j.out   # %x job name, %j job id
 
 pixi run --frozen python -m bp26.MODULE
@@ -89,6 +89,24 @@ has CPU-only PyTorch; GPU code runs in the `pooling-gpu` environment (`pixi run 
 | --- | --- |
 | `squeue --me` | Your jobs (PD pending, R running) |
 | `scontrol show job ID` | Details, including why a job is pending |
-| `sacct -j ID --format=JobID,State,Elapsed,MaxRSS` | Finished job stats |
+| `sacct -j ID --format=JobID,State,Elapsed,Timelimit,ReqMem,MaxRSS` | One finished job: runtime against limit, peak memory |
+| `sacct -u $USER -S now-14days -X --format=JobName%20,Elapsed,Timelimit,State` | Your jobs of the last 14 days: runtime against limit |
 | `srun --jobid=ID --overlap nvidia-smi` | GPU use of a running job |
 | `scancel ID` | Cancel |
+
+## Time limit
+
+SC staff told us in Dec 2026 that our jobs used under 10% of the time they asked for (2 h
+requested, 11 min used). The scheduler plans with `--time`: too long and the job starts later
+and holds others back, too short and it is killed. So measure instead of guessing
+([SC docs](https://docs.sc.hpi.de/cluster/SLURM/Basics/#specifying-time-limit)):
+
+- **Measure.** Take the runtime of the same or a similar finished job (`sacct` above; reported
+  runs are in [experiments.md](../experiments.md)). If there is none, time a small piece in a
+  short test (one fold, 100 steps, 20 slides) and scale it to the full size. Count loading data
+  and model, not only the training loop.
+- **Request** the expected runtime plus 20 to 50%, rounded up. Not a multiple "to be safe".
+- **Say where the number comes from** in the job proposal: "2 h 10 min last run, limit 3 h".
+- **Make long jobs resumable** (skip finished folds or files), so a limit that turns out too
+  short costs one resubmit, not the work.
+- **Afterwards** compare `Elapsed` with `Timelimit` and correct the `--time` in the script.
