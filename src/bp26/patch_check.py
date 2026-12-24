@@ -80,7 +80,8 @@ def cut(workers: int) -> None:
                          f"{TEXT_CFG['share']}/{s.wsi_path}"))  # fmt: skip
     key = pd.DataFrame(rows, columns=["slide_id", "documented", "arm", "x", "y", "size", "wsi"])
     with ProcessPoolExecutor(workers) as pool:
-        tiles = list(pool.map(read_patch, key[["wsi", "x", "y", "size"]].itertuples(index=False)))
+        jobs = key[["wsi", "x", "y", "size"]].itertuples(index=False, name=None)
+        tiles = list(pool.map(read_patch, jobs))
     model, words = load_model()
     small = []
     for tile, arm in zip(tiles, key.arm, strict=True):
