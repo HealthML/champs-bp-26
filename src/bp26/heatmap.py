@@ -50,7 +50,6 @@ def pool(visual, tokens):
 def maps(visual, tokens, text):
     """Image similarity (batch, words) and both maps (batch, words, image tokens)."""
     import torch
-    from torch.nn.functional import normalize
 
     tokens = tokens.detach()
     prefix = visual.trunk.num_prefix_tokens
