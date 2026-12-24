@@ -19,8 +19,9 @@ OUT = Path(CFG["out_dir"])
 WORDS = ["fat", "normal", *CFG["control_words"]]
 
 
-def load_model():
-    """CONCH-Z with strict weights, and one text embedding per word (rows follow WORDS)."""
+def load_model(extra: dict[str, list[str]] | None = None):
+    """CONCH-Z with strict weights, and one text embedding per word: rows follow WORDS, or
+    "fat", "normal" and the `extra` words when those are given."""
     import torch
     from transformers import AutoModel
 
@@ -28,10 +29,10 @@ def load_model():
         str(Path(TEXT_CFG["model"]).expanduser()), trust_remote_code=True
     ).eval()
     names = {w: TEXT_CFG["prompts"]["liver"][k] for w, k in CFG["words"].items()}
-    names |= CFG["control_words"]
+    names |= CFG["control_words"] if extra is None else extra
     templates = [t.replace("ORGAN", "liver") for t in TEXT_CFG["templates"]]
     with torch.inference_mode():
-        text = model.zero_shot_classifier([names[w] for w in WORDS], templates).T
+        text = model.zero_shot_classifier(list(names.values()), templates).T
     return model, text.clone()
 
 

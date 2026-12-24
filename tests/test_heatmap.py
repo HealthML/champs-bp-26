@@ -3,6 +3,7 @@ import pandas as pd
 
 from bp26.heatmap import WORDS, pixel_auc, tissue_share, to_pixels
 from bp26.heatmap_hepass import stitch
+from bp26.heatmap_words import pick_images
 from bp26.patch_check import pick_slides, quarters
 
 
@@ -57,3 +58,10 @@ def test_picked_slides_are_documented_and_from_different_cases():
     assert second.label_steatosis.sum() == len(second) == 20
     both = pd.concat([first, second])
     assert both.case_id.is_unique and both.mask_steatosis.eq(1).all()
+
+
+def test_word_panel_images_are_fatty_and_fixed():
+    share = np.linspace(0, 0.02, 400)
+    got = pick_images(share)
+    assert len(set(got)) == 100 and share[got].min() >= 0.01
+    assert (got == pick_images(share)).all()

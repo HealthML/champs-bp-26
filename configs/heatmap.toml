@@ -35,3 +35,19 @@ min_tissue = 0.0
 fatty = [20, 40]
 clear = [0, 0]
 min_tissue = 0.5          # same limit as for the public images above; applies to both areas
+
+[word_panel]              # does the map follow the word? Every word is treated exactly alike
+images = 100              # HEPASS images with at least min_fat marked, drawn at random
+seed = 42
+
+[word_panel.words]        # "fat" and "normal" as above; the first three can look like round holes
+adipose = ["adipose tissue", "fat tissue", "adipocytes"]
+vessel = ["blood vessel", "empty vessel lumen", "central vein"]
+background = ["empty background", "white glass background", "no tissue"]
+blood = ["red blood cells", "erythrocytes", "congestion"]
+nuclei = ["cell nuclei", "hepatocyte nuclei", "nucleus"]
+inflammation = ["inflammation", "lymphocytes", "inflammatory infiltrate"]
+fibrosis = ["fibrosis", "collagen fibers", "scar tissue"]
+necrosis = ["necrosis", "necrotic hepatocytes", "dead tissue"]
+cholestasis = ["cholestasis", "bile plugs", "bile pigment"]
+tumor = ["tumor", "carcinoma", "malignant cells"]
