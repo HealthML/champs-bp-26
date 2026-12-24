@@ -191,7 +191,7 @@ def figure(images, fat, heat, rows, values) -> None:
 
     order = np.argsort(values)
     picks = [int(order[k]) for k in np.linspace(0, len(order) - 1, 6).round().astype(int)]
-    titles = ["Image", "Marked by experts", 'Heatmap "fat"', 'Heatmap "blood"', 'Heatmap "nuclei"']
+    titles = ["Image", "Marked fat", 'Heatmap "fat"', 'Heatmap "blood"', 'Heatmap "nuclei"']
     fig, axes = plt.subplots(6, 5, figsize=(12, 14.6), layout="constrained")
     for axs, p in zip(axes, picks, strict=True):
         i = rows[p]
