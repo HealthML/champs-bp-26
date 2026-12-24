@@ -1,6 +1,5 @@
-"""A better rule against ordinary fat tissue, chosen and tested on areas the old rule removed."""
+"""What the rule against ordinary fat tissue removes, and whether the hottest area needs it."""
 
-import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -44,6 +43,23 @@ def slide_signals(s, text, proj):
     return signals(stored, saved["heat"], near, spots[:, 0]), coords, size, spots
 
 
+def write(key: pd.DataFrame, out: Path, rng, workers: int) -> None:
+    """Shuffled, numbered sheets of the areas, and the key."""
+
+    def show(r):
+        slide, level, side = open_slide(r["wsi"], r["size"])
+        with slide:
+            return quarters(read_tile(slide, level, side, r["x"], r["y"]))[r["quarter"]]
+
+    with ThreadPoolExecutor(workers) as pool:
+        small = list(pool.map(show, key.to_dict("records")))
+    order = rng.permutation(len(key))
+    out.mkdir(parents=True, exist_ok=True)
+    key.iloc[order].assign(number=range(1, len(key) + 1)).to_csv(out / "key.csv", index=False)
+    sheets([small[i] for i in order], out)
+    print(len(key), "areas from", key.slide_id.nunique(), "slides")
+
+
 def cut(workers: int) -> None:
     from bp26.heatmap import load_model
     from bp26.zeroshot import load_text_side
@@ -66,57 +82,30 @@ def cut(workers: int) -> None:
                          **{k: float(v[i]) for k, v in found.items()}})  # fmt: skip
         if len(rows) == CFG["slides"] * CFG["per_slide"]:
             break
-    key = pd.DataFrame(rows)
-    ids = key.slide_id.unique()
-    key["half"] = np.where(key.slide_id.isin(ids[: len(ids) // 2]), "choose", "test")
-
-    def show(r):
-        slide, level, side = open_slide(r["wsi"], r["size"])
-        with slide:
-            return quarters(read_tile(slide, level, side, r["x"], r["y"]))[r["quarter"]]
-
-    with ThreadPoolExecutor(workers) as pool:
-        small = list(pool.map(show, key.to_dict("records")))
-    order = rng.permutation(len(key))
-    OUT.mkdir(parents=True, exist_ok=True)
-    key.iloc[order].assign(number=range(1, len(key) + 1)).to_csv(OUT / "key.csv", index=False)
-    sheets([small[i] for i in order], OUT)
-    print(len(key), "areas from", len(ids), "slides")
+    write(pd.DataFrame(rows), OUT, rng, workers)
 
 
-def choose(value: np.ndarray, tissue: np.ndarray, liver: np.ndarray) -> tuple[float, float]:
-    """Highest limit that still removes `min_removed` of the fat tissue, and the share of liver
-    fat it keeps. An area is removed when its value reaches the limit."""
-    ranked = np.sort(value[tissue])[::-1]
-    limit = float(ranked[int(np.ceil(CFG["min_removed"] * len(ranked))) - 1])
-    return limit, float((value[liver] < limit).mean())
+def cut_with_and_without(workers: int) -> None:
+    """Hottest area with and without the rule, on the slides of `fine_check` where they differ."""
+    from bp26.heatmap import load_model
+    from bp26.zeroshot import load_text_side
 
-
-def evaluate(liver_fat: str, fat_tissue: str) -> dict:
-    key = pd.read_csv(OUT / "key.csv")
-    liver, tissue = ({int(n) for n in s.split(",") if n} for s in (liver_fat, fat_tissue))
-    key["read"] = np.select([key.number.isin(liver), key.number.isin(tissue)],
-                            ["liver", "tissue"], "neither")  # fmt: skip
-    report = {"read": key.groupby(["half", "read"]).size().unstack(fill_value=0).to_dict("index")}
-    a, b = key[key.half.eq("choose")], key[key.half.eq("test")]
-    rules = {}
-    for name in [c for c in key.columns if "_over_" in c]:
-        limit, kept = choose(a[name].to_numpy(), a["read"].eq("tissue").to_numpy(),
-                             a["read"].eq("liver").to_numpy())  # fmt: skip
-        rules[name] = {
-            "limit": round(limit, 4), "choose_liver_fat_kept": round(kept, 2),
-            "test_liver_fat_kept": f"{(b[name][b['read'].eq('liver')] < limit).sum()} of "
-                                   f"{b['read'].eq('liver').sum()}",
-            "test_fat_tissue_removed": f"{(b[name][b['read'].eq('tissue')] >= limit).sum()} of "
-                                       f"{b['read'].eq('tissue').sum()}",
-        }  # fmt: skip
-    best = max(rules, key=lambda k: rules[k]["choose_liver_fat_kept"])
-    report |= {"chosen": best, "rules": rules,
-               "answers": {"liver_fat": sorted(liver), "fat_tissue": sorted(tissue)}}  # fmt: skip
-    (OUT / "report.json").write_text(json.dumps(report, indent=1))
-    print(json.dumps({k: v for k, v in report.items() if k != "answers"}, indent=1))
-    return report
+    proj, text = load_text_side()[0], load_model(EXTRA)[1].numpy()
+    fat, normal = WORDS.index("fat"), WORDS.index("normal")
+    rows = []
+    for s in chosen_slides().itertuples():
+        found, coords, size, spots = slide_signals(s, text, proj)
+        heat = np.load(Path(FINE["out_dir"]) / "scores" / f"{s.slide_id}.npz")["heat"]
+        value, allowed = heat[:, fat] - heat[:, normal], found["adipose_over_fat"] < 0
+        with_rule = int(np.where(allowed, value, -np.inf).argmax())
+        without = int(value.argmax())
+        if with_rule != without:
+            for arm, i in (("with_rule", with_rule), ("without_rule", without)):
+                x, y = coords[spots[i, 0]]
+                rows.append({"slide_id": s.slide_id, "arm": arm, "wsi": s.wsi, "size": size,
+                             "x": int(x), "y": int(y), "quarter": int(spots[i, 1])})  # fmt: skip
+    write(pd.DataFrame(rows), OUT / "rule_or_not", np.random.default_rng(CFG["seed"] + 1), workers)
 
 
 if __name__ == "__main__":
-    cut(int(sys.argv[2])) if sys.argv[1] == "cut" else evaluate(sys.argv[2], sys.argv[3])
+    {"cut": cut, "compare": cut_with_and_without}[sys.argv[1]](int(sys.argv[2]))
