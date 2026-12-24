@@ -15,7 +15,8 @@ from bp26.patch_check import quarters
 
 CFG = HEAT_CFG["area_levels"]
 OUT = Path(CFG["out_dir"])
-SEEN = ["fine_check", "human_check", "grey_check", "grey_check/rule_or_not"]
+# human_check shows areas of fine_check again, and others that the fat-tissue rule had removed
+SEEN = ["fine_check", "grey_check", "grey_check/rule_or_not"]
 PLACE = ["slide_id", "x", "y", "quarter"]
 
 
@@ -39,7 +40,9 @@ def cut(workers: int) -> None:
     rng = np.random.default_rng(CFG["seed"])
     proj, text = load_text_side()[0], load_model(EXTRA)[1].numpy()
     fat, normal = WORDS.index("fat"), WORDS.index("normal")
-    earlier = [pd.read_csv(OUT.parent / f / "key.csv") for f in SEEN]
+    earlier = [
+        pd.read_csv(OUT.parent / f / "key.csv").rename(columns={"q": "quarter"}) for f in SEEN
+    ]
     seen = set(pd.concat([k[PLACE] for k in earlier]).itertuples(index=False, name=None))
     rows, skipped = [], 0
     for s in chosen_slides().sample(frac=1, random_state=rng).itertuples():
