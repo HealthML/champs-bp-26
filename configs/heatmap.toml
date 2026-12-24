@@ -1,0 +1,16 @@
+# Text heatmaps on public liver images with marked fat (bp26.heatmap). Fixed before any scoring:
+# choose the variant (method x input size) on the "dev" half, report the "test" half once.
+# Images: Corrected_Subset_B of https://zenodo.org/records/7802211 (CC BY 4.0, mouse liver).
+images = "~/data/lipid-droplets/subset_b.npz"
+out_dir = "outputs/heatmap"
+methods = ["token", "gradcam"]
+input_sizes = [224, 448]  # a 256 px image at the scale of our stored patches, and twice as large
+min_tissue = 0.5          # share of coloured pixels; drops empty glass
+min_fat = 0.01            # an image counts as fatty from this share of marked pixels
+seed = 42
+n_boot = 1000
+words = { fat = "steatosis", normal = "normal" }  # taken from configs/zeroshot.toml, organ liver
+
+[control_words]  # the map of another word should not light up the fat
+blood = ["red blood cells", "erythrocytes in a blood vessel"]
+nuclei = ["cell nuclei", "hepatocyte nuclei"]
