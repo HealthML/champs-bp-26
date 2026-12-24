@@ -1,0 +1,23 @@
+# CONCH-Z zero-shot test (bp26.zeroshot). Prompts and the primary rule were fixed before any scoring.
+model = "~/models/CONCH-Z"
+encoder = "conch_v15"
+share = "/sc/projects/sci-lippert/champs"
+feature_index = "/sc/projects/sci-lippert/champs/manifest/feature_index.csv"
+out_dir = "outputs/zeroshot"
+primary = "top5pct"      # mean of the 5 % best-matching patches
+n_boot = 200
+seed = 42
+templates = ["CLASSNAME", "an image of CLASSNAME", "ORGAN tissue, CLASSNAME"]
+
+[prompts.lung]
+bronchopneumonia = ["bronchopneumonia", "neutrophils filling the alveoli and bronchioles", "acute suppurative pneumonia"]
+hyaline_membranes = ["hyaline membranes", "hyaline membranes lining the alveoli", "diffuse alveolar damage with hyaline membranes"]
+aspiration_squames = ["aspirated squamous cells", "squames in the alveolar spaces", "amniotic fluid aspiration with squamous cells"]
+aspiration_meconium = ["meconium aspiration", "meconium in the alveolar spaces", "yellow-brown meconium pigment in the airspaces"]
+pneumonitis = ["interstitial pneumonitis", "lymphocytes in the alveolar septa", "interstitial inflammation with thickened septa"]
+normal = ["normal lung", "normal alveoli", "unremarkable lung parenchyma"]
+
+[prompts.liver]
+steatosis = ["steatosis", "fat vacuoles in hepatocytes", "fatty liver with lipid droplets"]
+hemozoin_pigment = ["hemozoin pigment", "malaria pigment in Kupffer cells", "dark brown malarial pigment in the sinusoids"]
+normal = ["normal liver", "normal hepatocytes", "unremarkable liver parenchyma"]
