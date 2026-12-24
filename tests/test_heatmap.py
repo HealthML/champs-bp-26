@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 
+from bp26 import slide_maps
 from bp26.fine_check import compare, pick_areas
 from bp26.heatmap import WORDS, pixel_auc, tissue_share, to_pixels
 from bp26.heatmap_hepass import stitch
@@ -82,3 +83,18 @@ def test_paired_comparison_counts_only_differences():
     table = pd.DataFrame({"fat": [True] * 9 + [False], "random": [True] + [False] * 9})
     got = compare(table, "fat", "random")
     assert (got["only_fat"], got["only_random"]) == (8, 0) and got["p_sign_test"] < 0.01
+
+
+def test_slide_map_puts_quarters_where_they_belong():
+    coords = np.array([[1000, 2000]])
+    at = slide_maps.corners(coords, np.array([[0, 0], [0, 1], [0, 2], [0, 3]]), 1024)
+    assert at.tolist() == [[1000, 2000], [1512, 2000], [1000, 2512], [1512, 2512]]
+    got = slide_maps.raster(at[1:2], np.array([7.0]), 512, (1000, 2000, 2024, 3024), 128)
+    assert got.shape == (8, 8)
+    assert (got[:4, 4:] == 7).all() and np.isfinite(got).sum() == 16  # upper right only
+
+
+def test_close_ups_keep_their_distance_and_skip_ruled_out_areas():
+    at = np.array([[0, 0], [100, 0], [900, 0], [1800, 0]])
+    value = np.array([5.0, 4.0, 3.0, np.nan])
+    assert slide_maps.hottest_apart(value, at, 500, 3) == [0, 2]

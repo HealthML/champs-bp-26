@@ -60,3 +60,11 @@ words = ["fat", "vessel"] # hottest quarter for each word by mean(word - normal)
                           # the stored patch is closer to the word than to "adipose"
 max_minutes = 35          # the job stops itself when the measured speed would exceed this
 seed = 42
+
+[slide_maps]              # whole-slide "fatty liver" maps from the values of fine_check
+out_dir = "outputs/slide_maps"
+slides = 10               # evenly spaced from the coldest to the hottest slide, not hand-picked
+close_ups = 4             # hottest areas (at least `apart` areas from each other) and random ones
+apart = 4
+longest_side = 1800       # pixels of the overview
+seed = 42
