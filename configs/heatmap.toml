@@ -23,6 +23,7 @@ crop = 256                # 416 px images are read as four overlapping 256 px cr
 [patch_check]  # blind check on our slides: hottest area against a random area of the same slide
 out_dir = "outputs/patch_check"
 patch = 512               # stored patch at 20x; its hottest (or a random) 256 px quarter is shown
+max_tries = 100           # areas searched for enough tissue; a slide without one is dropped
 seed = 42
 
 [patch_check.rounds.1]    # slides are drawn at random, one per case; the report decides the group

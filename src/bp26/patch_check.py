@@ -51,20 +51,20 @@ def ranked_patches(bag: str, proj, text, seed: int) -> dict[str, list[tuple[int,
     }
 
 
-def first_with_tissue(job) -> tuple[tuple[int, int, int], np.ndarray]:
-    """The first patch of the list that holds enough tissue, and its pixels."""
+def first_with_tissue(job) -> tuple[tuple[int, int, int], np.ndarray] | None:
+    """The first patch of the list that holds enough tissue, and its pixels; None if too rare."""
     import openslide
 
     path, spots, min_tissue = job
     with openslide.OpenSlide(path) as slide:
-        for x, y, size in spots:
+        for x, y, size in spots[: CFG["max_tries"]]:
             level = slide.get_best_level_for_downsample(size / PATCH + 0.01)
             side = round(size / slide.level_downsamples[level])
             tile = slide.read_region((x, y), level, (side, side)).convert("RGB")
             tile = np.asarray(tile.resize((PATCH, PATCH)))
             if tissue_share(tile[None])[0] >= min_tissue:
                 return (x, y, size), tile
-    raise ValueError("no patch with enough tissue")
+    return None
 
 
 def quarters(tile: np.ndarray) -> np.ndarray:
@@ -91,7 +91,11 @@ def cut(number: str, workers: int) -> None:
             jobs.append((path, spots, plan["min_tissue"]))
     key = pd.DataFrame(rows, columns=["slide_id", "documented", "arm", "wsi"])
     with ProcessPoolExecutor(workers) as pool:
-        spots, tiles = zip(*pool.map(first_with_tissue, jobs), strict=True)
+        found = pd.Series(list(pool.map(first_with_tissue, jobs)))
+    whole = found.notna().groupby(key.slide_id).transform("all")  # both areas or none
+    print("slides dropped, too little tissue:", key.slide_id[~whole].nunique())
+    key = key[whole].reset_index(drop=True)
+    spots, tiles = zip(*found[whole], strict=True)
     key[["x", "y", "size"]] = spots
     model, words = load_model()
     small = []
@@ -108,7 +112,7 @@ def cut(number: str, workers: int) -> None:
     out.mkdir(parents=True, exist_ok=True)
     key.iloc[order].assign(number=range(1, len(key) + 1)).to_csv(out / "key.csv", index=False)
     sheets([small[i] for i in order], out)
-    print(len(key), "patches from", len(slides), "slides")
+    print(len(key), "patches from", key.slide_id.nunique(), "slides")
 
 
 def sheets(patches: list[np.ndarray], out: Path, columns: int = 5, per_sheet: int = 20) -> None:
