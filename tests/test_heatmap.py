@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from bp26 import slide_maps
+from bp26 import grey_check, slide_maps
 from bp26.fine_check import compare, pick_areas
 from bp26.heatmap import WORDS, pixel_auc, tissue_share, to_pixels
 from bp26.heatmap_hepass import stitch
@@ -98,3 +98,10 @@ def test_close_ups_keep_their_distance_and_skip_ruled_out_areas():
     at = np.array([[0, 0], [100, 0], [900, 0], [1800, 0]])
     value = np.array([5.0, 4.0, 3.0, np.nan])
     assert slide_maps.hottest_apart(value, at, 500, 3) == [0, 2]
+
+
+def test_rule_removes_enough_fat_tissue_and_reports_what_it_keeps():
+    value = np.array([0.9, 0.8, 0.7, 0.1, 0.2, 0.85, 0.0])
+    tissue = np.array([1, 1, 1, 0, 0, 0, 0], bool)
+    limit, kept = grey_check.choose(value, tissue, ~tissue)
+    assert limit == 0.7 and kept == 0.75

@@ -77,3 +77,13 @@ said_no_fat = 8           # and pieces it did not
 grey = 8                  # areas the fat-tissue rule removed, all from slide `grey_slide`
 grey_slide = 9            # number in slide_maps; the rule removed 74 % of it
 seed = 42
+
+[grey_check]              # repairs the rule against ordinary fat tissue (stored patch: fat <= adipose)
+out_dir = "outputs/grey_check"
+slides = 50               # of the 70, at random, without the slide that showed the flaw
+per_slide = 2             # random removed areas; read as liver fat, fat tissue or neither
+flawed_slide = 9          # number in slide_maps
+min_removed = 0.9         # a rule must still remove this share of the fat tissue; among those the
+                          # one that keeps most liver fat wins. Chosen on half of the slides,
+                          # reported on the other half
+seed = 42
