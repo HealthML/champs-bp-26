@@ -14,3 +14,15 @@ words = { fat = "steatosis", normal = "normal" }  # taken from configs/zeroshot.
 [control_words]  # the map of another word should not light up the fat
 blood = ["red blood cells", "erythrocytes in a blood vessel"]
 nuclei = ["cell nuclei", "hepatocyte nuclei"]
+
+[hepass]  # human liver, https://doi.org/10.17632/4mcc9rg4k5.1 (CC BY 4.0); same map as chosen above
+images = "~/data/hepass/hepass.npz"
+input_size = 448
+crop = 256                # 416 px images are read as four overlapping 256 px crops
+
+[patch_check]  # blind check on our slides: hottest area against a random area of the same slide
+out_dir = "outputs/patch_check"
+fatty_slides = 20         # report documents steatosis; one slide per case, drawn at random
+clear_slides = 10         # report documents no steatosis
+patch = 512               # stored patch at 20x; its hottest (or a random) 256 px quarter is shown
+seed = 42

@@ -182,7 +182,7 @@ def evaluate() -> dict:
     return report
 
 
-def figure(images, fat, heat, rows, values) -> None:
+def figure(images, fat, heat, rows, values, name="examples.png") -> None:
     """Six test images, evenly spaced from the worst to the best map (not hand-picked)."""
     import matplotlib
 
@@ -205,7 +205,7 @@ def figure(images, fat, heat, rows, values) -> None:
         axs[0].set_ylabel(f"fat hotter: {100 * values[p]:.0f} of 100")
     for ax, title in zip(axes[0], titles, strict=True):
         ax.set_title(title)
-    fig.savefig(OUT / "examples.png", dpi=110)
+    fig.savefig(OUT / name, dpi=110)
 
 
 if __name__ == "__main__":

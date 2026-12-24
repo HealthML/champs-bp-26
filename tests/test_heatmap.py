@@ -1,6 +1,9 @@
 import numpy as np
+import pandas as pd
 
 from bp26.heatmap import WORDS, pixel_auc, tissue_share, to_pixels
+from bp26.heatmap_hepass import stitch
+from bp26.patch_check import pick_slides, quarters
 
 
 def test_word_order_matches_the_contrast():
@@ -22,3 +25,30 @@ def test_map_keeps_its_orientation_and_scores_the_marked_corner():
 def test_glass_is_not_tissue():
     glass, tissue = np.full((8, 8, 3), 230), np.full((8, 8, 3), [200, 100, 160])
     assert tissue_share(np.stack([glass, tissue])).tolist() == [0.0, 1.0]
+
+
+def test_stitched_map_keeps_positions():
+    parts = np.zeros((4, 28 * 28))
+    parts[1] = 1  # the top right crop
+    whole = stitch(parts, 416)
+    assert whole.shape == (416, 416)
+    assert whole[0, 415] == 1 and whole[0, 0] == 0 and whole[415, 415] == 0
+    assert whole[0, 200] == 0.5  # shared by both upper crops
+
+
+def test_quarters_follow_reading_order():
+    tile = np.zeros((512, 512, 3), np.uint8)
+    tile[:256, 256:] = 9
+    assert [int(q.max()) for q in quarters(tile)] == [0, 9, 0, 0]
+
+
+def test_picked_slides_are_documented_and_from_different_cases():
+    n = 200
+    frame = pd.DataFrame({
+        "slide_id": range(n), "case_id": np.arange(n) // 2,
+        "mask_steatosis": 1.0, "label_steatosis": (np.arange(n) // 2 % 2).astype(float),
+    })  # fmt: skip
+    frame.loc[:20, "mask_steatosis"] = 0
+    got = pick_slides(frame, np.random.default_rng(0))
+    assert got.label_steatosis.sum() == 20 and len(got) == 30
+    assert got.case_id.is_unique and got.mask_steatosis.eq(1).all()
