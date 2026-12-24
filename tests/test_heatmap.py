@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from bp26 import fat_or_not, slide_maps
+from bp26 import area_levels, fat_or_not, slide_maps
 from bp26.fine_check import compare, pick_areas
 from bp26.heatmap import WORDS, pixel_auc, tissue_share, to_pixels
 from bp26.heatmap_hepass import stitch
@@ -103,3 +103,12 @@ def test_close_ups_keep_their_distance_and_skip_ruled_out_areas():
 def test_slide_score_uses_the_hottest_areas():
     got = fat_or_not.slide_scores(np.arange(100.0))
     assert got == {"top": 97.0, "median": 49.5, "hottest": 99.0}
+
+
+def test_area_bands_are_ranked_within_the_slide_and_skip_seen_areas():
+    value = np.random.default_rng(1).permutation(200).astype(float)
+    free = value != 199  # the hottest area was read before
+    got = area_levels.pick_bands(value, free, np.random.default_rng(0))
+    assert 190 <= value[got["hot"]] < 199
+    assert 90 <= value[got["medium"]] < 110 and value[got["cold"]] < 10
+    assert area_levels.pick_bands(value, value < 190, np.random.default_rng(0)) is None

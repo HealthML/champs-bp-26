@@ -93,3 +93,16 @@ top_share = 0.05          # main slide score: mean heat of the hottest 5 % of th
 min_areas = 20            # slides with fewer allowed areas are dropped and counted
 severity = { 1 = "minimal", 2 = "mild", 3 = "moderate", 4 = "severe" }
 seed = 42
+
+[area_levels]             # is the whole map right, not just its hottest spot? fixed before cutting
+out_dir = "outputs/area_levels"
+slides = 30               # random ones of the 70 with documented fat; same map and fat-tissue rule
+min_areas = 100           # allowed areas a slide needs
+bands = { hot = [0.95, 1.0], medium = [0.45, 0.55], cold = [0.0, 0.05] } # places in the slide's own
+                          # ranking; one random area each, none that was read in an earlier check
+# Reader grades every area without knowing its band: 0 no, 1 some, 2 much fat in liver cells.
+# The map holds if (a) hot is graded above cold (sign test over slides, p < 0.01), (b) the share of
+# areas with fat falls from hot to medium to cold, and (c) heat follows the grade better than the
+# share of white pixels does. If only (a) holds, the map finds hot spots but "cold" must not be
+# read as "no fat". If (a) fails, no per-word training: the baseline itself would be unreliable.
+seed = 42
