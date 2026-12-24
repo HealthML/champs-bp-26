@@ -22,7 +22,15 @@ crop = 256                # 416 px images are read as four overlapping 256 px cr
 
 [patch_check]  # blind check on our slides: hottest area against a random area of the same slide
 out_dir = "outputs/patch_check"
-fatty_slides = 20         # report documents steatosis; one slide per case, drawn at random
-clear_slides = 10         # report documents no steatosis
 patch = 512               # stored patch at 20x; its hottest (or a random) 256 px quarter is shown
 seed = 42
+
+[patch_check.rounds.1]    # slides are drawn at random, one per case; the report decides the group
+fatty = [0, 20]           # report documents steatosis: places in the random order
+clear = [0, 10]           # report documents no steatosis
+min_tissue = 0.0
+
+[patch_check.rounds.2]    # new slides; fixed after round 1, which often picked almost empty areas
+fatty = [20, 40]
+clear = [0, 0]
+min_tissue = 0.5          # same limit as for the public images above; applies to both areas

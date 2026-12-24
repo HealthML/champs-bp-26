@@ -49,6 +49,11 @@ def test_picked_slides_are_documented_and_from_different_cases():
         "mask_steatosis": 1.0, "label_steatosis": (np.arange(n) // 2 % 2).astype(float),
     })  # fmt: skip
     frame.loc[:20, "mask_steatosis"] = 0
-    got = pick_slides(frame, np.random.default_rng(0))
-    assert got.label_steatosis.sum() == 20 and len(got) == 30
-    assert got.case_id.is_unique and got.mask_steatosis.eq(1).all()
+    first, second = (
+        pick_slides(frame, np.random.default_rng(0), plan)
+        for plan in ({"fatty": [0, 20], "clear": [0, 10]}, {"fatty": [20, 40], "clear": [0, 0]})
+    )
+    assert first.label_steatosis.sum() == 20 and len(first) == 30
+    assert second.label_steatosis.sum() == len(second) == 20
+    both = pd.concat([first, second])
+    assert both.case_id.is_unique and both.mask_steatosis.eq(1).all()
