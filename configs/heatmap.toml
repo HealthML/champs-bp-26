@@ -51,3 +51,12 @@ fibrosis = ["fibrosis", "collagen fibers", "scar tissue"]
 necrosis = ["necrosis", "necrotic hepatocytes", "dead tissue"]
 cholestasis = ["cholestasis", "bile plugs", "bile pigment"]
 tumor = ["tumor", "carcinoma", "malignant cells"]
+
+[fine_check]              # blind check on new slides: "fatty liver" against another word and chance
+out_dir = "outputs/fine_check"
+fatty = [40, 110]         # places in the random order of patch_check, after its two rounds
+min_tissue = 0.5          # of a 256 px quarter; applies to all three areas
+words = ["fat", "vessel"] # hottest quarter for each word by mean(word - normal), but only where
+                          # the stored patch is closer to the word than to "adipose"
+max_minutes = 35          # the job stops itself when the measured speed would exceed this
+seed = 42

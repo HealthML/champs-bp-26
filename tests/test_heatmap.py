@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 
+from bp26.fine_check import compare, pick_areas
 from bp26.heatmap import WORDS, pixel_auc, tissue_share, to_pixels
 from bp26.heatmap_hepass import stitch
 from bp26.heatmap_words import pick_images
@@ -65,3 +66,19 @@ def test_word_panel_images_are_fatty_and_fixed():
     got = pick_images(share)
     assert len(set(got)) == 100 and share[got].min() >= 0.01
     assert (got == pick_images(share)).all()
+
+
+def test_area_choice_rules_out_fat_tissue_and_reports_when_it_cannot():
+    words = ["fat", "normal", "adipose", "vessel"]
+    heat = np.array([[0.9, 0, 0, 0.1], [0.5, 0, 0, 0.2], [0.1, 0, 0, 0.8], [0.0, 0, 0, 0.0]])
+    gate = np.array([[0.1, 0, 0.5, 0.1], [0.6, 0, 0.5, 0.1], [0.1, 0, 0.5, 0.2], [0, 0, 0.5, 0]])
+    chosen, no_gate = pick_areas(heat, gate, words, np.random.default_rng(0))
+    assert chosen["fat"] == 1  # area 0 is hotter but looks like fat tissue
+    assert chosen["vessel"] == 2 and no_gate == ["vessel"]  # nothing passed, so all may compete
+    assert chosen["random"] in (0, 3)
+
+
+def test_paired_comparison_counts_only_differences():
+    table = pd.DataFrame({"fat": [True] * 9 + [False], "random": [True] + [False] * 9})
+    got = compare(table, "fat", "random")
+    assert (got["only_fat"], got["only_random"]) == (8, 0) and got["p_sign_test"] < 0.01

@@ -22,15 +22,16 @@ def token_maps(model, text, crops: np.ndarray) -> np.ndarray:
 
     from bp26.heatmap import pool
 
-    visual = model.visual
-    with torch.inference_mode():
-        x = torch.from_numpy(crops.copy()).permute(0, 3, 1, 2).float() / 255
+    visual, device = model.visual, text.device.type
+    with torch.inference_mode(), torch.autocast(device, torch.float16, enabled=device == "cuda"):
+        x = torch.from_numpy(crops.copy()).to(device).permute(0, 3, 1, 2).float() / 255
         x = interpolate(x, size=(SIZE, SIZE), mode="bilinear", antialias=True)
         x = normalize(x, (0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
         _, _, v = pool(visual, visual.trunk.forward_features(x))
         alone = visual.attn_pool_contrast.to_out(v.transpose(1, 2).flatten(2))
         alone = visual.project(visual.ln_contrast(alone))
-        return (alone[:, visual.trunk.num_prefix_tokens :] @ text.T).transpose(1, 2).numpy()
+        alone = alone[:, visual.trunk.num_prefix_tokens :].float()
+        return (alone @ text.T).transpose(1, 2).cpu().numpy()
 
 
 def corners(side: int) -> list[tuple[int, int]]:
