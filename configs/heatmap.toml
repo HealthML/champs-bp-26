@@ -55,10 +55,11 @@ tumor = ["tumor", "carcinoma", "malignant cells"]
 [fine_check]              # blind check on new slides: "fatty liver" against another word and chance
 out_dir = "outputs/fine_check"
 fatty = [40, 110]         # places in the random order of patch_check, after its two rounds
+clear = [10, 80]          # the same for slides whose report documents no steatosis
 min_tissue = 0.5          # of a 256 px quarter; applies to all three areas
 words = ["fat", "vessel"] # hottest quarter for each word by mean(word - normal), but only where
                           # the stored patch is closer to the word than to "adipose"
-max_minutes = 35          # the job stops itself when the measured speed would exceed this
+max_minutes = 22          # the job stops itself when the measured speed would exceed this
 seed = 42
 
 [slide_maps]              # whole-slide "fatty liver" maps from the values of fine_check
@@ -83,4 +84,12 @@ out_dir = "outputs/grey_check"
 slides = 50               # of the 70, at random, without the slide that showed the flaw
 per_slide = 2             # random removed areas; read as liver fat, fat tissue or neither
 flawed_slide = 9          # number in slide_maps
+seed = 42
+
+[fat_or_not]              # is the map colder on slides without documented fat? fixed before scoring
+out_dir = "outputs/fat_or_not"
+top_share = 0.05          # main slide score: mean heat of the hottest 5 % of the areas that the
+                          # fat-tissue rule allows; as in the first whole-slide test
+min_areas = 20            # slides with fewer allowed areas are dropped and counted
+severity = { 1 = "minimal", 2 = "mild", 3 = "moderate", 4 = "severe" }
 seed = 42

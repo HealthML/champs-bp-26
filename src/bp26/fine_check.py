@@ -31,13 +31,14 @@ READ = 16  # stored patches per read
 SMOKE = None  # a number reads only that many patches per slide (set by tests)
 
 
-def chosen_slides() -> pd.DataFrame:
+def chosen_slides(group: str = "fatty") -> pd.DataFrame:
+    """Slides with ("fatty") or without ("clear") documented steatosis."""
     from bp26.specialize.probe import folds
 
     frame = folds("liver", "fivefold")[0]
     bags = bag_paths(frame.slide_id)
     rng = np.random.default_rng(HEAT_CFG["patch_check"]["seed"])  # the same order as before
-    plan = {"fatty": CFG["fatty"], "clear": [0, 0]}
+    plan = {"fatty": [0, 0], "clear": [0, 0]} | {group: CFG[group]}
     slides = pick_slides(frame[frame.slide_id.isin(bags.index)], rng, plan)
     return slides.assign(
         bag=slides.slide_id.map(bags), wsi=TEXT_CFG["share"] + "/" + slides.wsi_path
@@ -81,14 +82,14 @@ def read_slide(row, queue: Queue) -> None:
         queue.put((row.slide_id, 0, None, f"{type(error).__name__}: {error}"))
 
 
-def score(workers: int, limit: int | None = None) -> None:
+def score(workers: int, group: str = "fatty") -> None:
     import torch
 
     from bp26.heatmap import load_model
 
     folder = OUT / "scores"
     folder.mkdir(parents=True, exist_ok=True)
-    slides = chosen_slides()[:limit]
+    slides = chosen_slides(group)
     counts = {}
     for s in slides.itertuples():
         with h5py.File(s.bag) as handle:
@@ -222,7 +223,7 @@ def evaluate(liver_fat: str, fat_tissue: str) -> dict:
 
 if __name__ == "__main__":
     if sys.argv[1] == "score":
-        score(int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else None)
+        score(int(sys.argv[2]), *sys.argv[3:4])
     elif sys.argv[1] == "cut":
         cut(int(sys.argv[2]))
     else:

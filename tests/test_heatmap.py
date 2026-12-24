@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from bp26 import slide_maps
+from bp26 import fat_or_not, slide_maps
 from bp26.fine_check import compare, pick_areas
 from bp26.heatmap import WORDS, pixel_auc, tissue_share, to_pixels
 from bp26.heatmap_hepass import stitch
@@ -98,3 +98,8 @@ def test_close_ups_keep_their_distance_and_skip_ruled_out_areas():
     at = np.array([[0, 0], [100, 0], [900, 0], [1800, 0]])
     value = np.array([5.0, 4.0, 3.0, np.nan])
     assert slide_maps.hottest_apart(value, at, 500, 3) == [0, 2]
+
+
+def test_slide_score_uses_the_hottest_areas():
+    got = fat_or_not.slide_scores(np.arange(100.0))
+    assert got == {"top": 97.0, "median": 49.5, "hottest": 99.0}
