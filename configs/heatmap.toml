@@ -69,3 +69,11 @@ close_ups = 4             # hottest areas (at least `apart` areas from each othe
 apart = 4
 longest_side = 1800       # pixels of the overview
 seed = 42
+
+[human_check]             # one sheet for a human reader; Claude answers it first, separately
+out_dir = "outputs/human_check"
+said_fat = 8              # pieces of fine_check that Claude called liver fat
+said_no_fat = 8           # and pieces it did not
+grey = 8                  # areas the fat-tissue rule removed, all from slide `grey_slide`
+grey_slide = 9            # number in slide_maps; the rule removed 74 % of it
+seed = 42
