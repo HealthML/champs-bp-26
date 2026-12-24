@@ -64,6 +64,7 @@ seed = 42
 [slide_maps]              # whole-slide "fatty liver" maps from the values of fine_check
 out_dir = "outputs/slide_maps"
 slides = 10               # evenly spaced from the coldest to the hottest slide, not hand-picked
+min_areas = 100           # smaller slides hold too little tissue to look at
 close_ups = 4             # hottest areas (at least `apart` areas from each other) and random ones
 apart = 4
 longest_side = 1800       # pixels of the overview

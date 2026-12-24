@@ -50,16 +50,18 @@ def hottest_apart(value: np.ndarray, at: np.ndarray, distance: float, k: int) ->
     return chosen
 
 
-def draw(path, overview, heat, ruled_out, limits, boxes, close_ups) -> None:
+def draw(path, overview, heat, ruled_out, limits, boxes, close_ups, hot: int) -> None:
     """Slide, slide with heatmap, then close-ups. `boxes` are (column, row, side) on the overview,
-    the hottest first; `close_ups` are the images in the same order."""
+    the `hot` hottest first; `close_ups` are the images in the same order."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.patches import Rectangle
 
-    k = len(close_ups) // 2
+    def named(i):
+        return f"H{i + 1}" if i < hot else f"R{i - hot + 1}"
+
     wide = overview.shape[1] >= overview.shape[0]
     fig = plt.figure(figsize=(16, 15), layout="constrained")
     top, bottom = fig.subfigures(2, 1, height_ratios=[1.3, 1])
@@ -74,15 +76,15 @@ def draw(path, overview, heat, ruled_out, limits, boxes, close_ups) -> None:
     shown = axes[1].imshow(heat, cmap="inferno", vmin=limits[0], vmax=limits[1], alpha=0.75)
     top.colorbar(shown, ax=axes, shrink=0.6, label="heat (same scale on all slides)")
     for i, (c, r, side) in enumerate(boxes):
-        name, colour = (f"H{i + 1}", "cyan") if i < k else (f"R{i - k + 1}", "lime")
+        colour = "cyan" if i < hot else "lime"
         axes[0].add_patch(Rectangle((c, r), side, side, fill=False, ec="black", lw=1.2))
         axes[1].add_patch(Rectangle((c, r), side, side, fill=False, ec=colour, lw=1.2))
-        axes[1].annotate(name, (c + side, r), color=colour, fontsize=11, weight="bold")
-    cells = bottom.subplots(2, k)
+        axes[1].annotate(named(i), (c + side, r), color=colour, fontsize=11, weight="bold")
+    cells = bottom.subplots(2, len(close_ups) // 2)
     for i, (ax, image) in enumerate(zip(cells.ravel(), close_ups, strict=True)):
         ax.imshow(image)
         ax.set(xticks=[], yticks=[])
-        ax.set_title(f"H{i + 1}: hottest" if i < k else f"R{i - k + 1}: random")
+        ax.set_title(f"{named(i)}: {'hottest' if i < hot else 'random'}")
     fig.savefig(path, dpi=130)
     plt.close(fig)
 
@@ -121,7 +123,9 @@ def one_slide(job) -> tuple[float, float]:
         images.append(quarters(read_tile(slide, level, side, *at[i]))[0])
     slide.close()
     boxes = [(*((at[i] - [x0, y0]) / scale), half / scale) for i in picks]
-    draw(OUT / f"slide_{number:02d}.png", overview, heat, ruled_out, limits, boxes, images)
+    draw(
+        OUT / f"slide_{number:02d}.png", overview, heat, ruled_out, limits, boxes, images, len(hot)
+    )
     scored = np.isfinite(heat) | ruled_out
     return float(tissue_share(overview[scored][None, None])[0]), float(
         tissue_share(overview[~scored][None, None])[0]
@@ -150,12 +154,20 @@ def main(workers: int) -> None:
             (s.slide_id, s.wsi, corners(coords, saved["spots"], size), value, allowed, size)
         )
     mean = np.array([v[a].mean() if a.any() else -np.inf for *_, v, a, _ in found])
-    order = np.argsort(mean)[np.linspace(0, len(found) - 1, CFG["slides"]).round().astype(int)]
+    areas = np.array([len(v) for *_, v, _, _ in found])
+    ruled_out = np.array([1 - a.mean() for *_, a, _ in found])
+    print(f"{len(found)} slides, {(areas < CFG['min_areas']).sum()} with too few areas; share of areas "
+          f"ruled out as fat tissue: median {np.median(ruled_out):.2f}, "
+          f"range {ruled_out.min():.2f} to {ruled_out.max():.2f}")  # fmt: skip
+    large = np.flatnonzero(areas >= CFG["min_areas"])
+    large = large[np.argsort(mean[large])]
+    order = large[np.linspace(0, len(large) - 1, CFG["slides"]).round().astype(int)]
     limits = np.percentile(np.concatenate([v[a] for *_, v, a, _ in found]), [5, 99.5])
     OUT.mkdir(parents=True, exist_ok=True)
     jobs = [(n, *found[i][1:], limits) for n, i in enumerate(order, 1)]
     pd.DataFrame({"number": range(1, len(order) + 1), "slide_id": [found[i][0] for i in order],
-                  "mean_heat": mean[order].round(4)}).to_csv(OUT / "key.csv", index=False)  # fmt: skip
+                  "mean_heat": mean[order].round(4), "areas": areas[order],
+                  "ruled_out": ruled_out[order].round(3)}).to_csv(OUT / "key.csv", index=False)  # fmt: skip
     with ProcessPoolExecutor(workers) as pool:
         for n, (inside, outside) in enumerate(pool.map(one_slide, jobs), 1):
             print(f"slide_{n:02d}: tissue inside scored areas {inside:.2f}, outside {outside:.2f}")
