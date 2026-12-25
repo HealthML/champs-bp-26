@@ -89,6 +89,10 @@ def main() -> None:
                 known.top[with_fat], grade[with_fat])],
         },
     }  # fmt: skip
+    report["holds"] = bool(
+        report["auc_top_interval"][0] > 0.5
+        and min(report["auc_top_within_same"].values()) >= CFG["within_at_least"]
+    )
     (OUT / "report.json").write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
 
