@@ -48,10 +48,10 @@ def grad_cam(net: Fuse, ids: torch.Tensor, x: torch.Tensor, score, at: list[int]
 
 
 def word_map(nets, data: Data, x, word: int, ids=None, how: str = "guess") -> np.ndarray:
-    """(layers, patches), mean over the networks. "guess": hide the word and ask which patches make
-    the network guess it, within the text `ids` or without any text. "match": which patches make the
-    text match, seen from the word; the paper's way (empty in the last layer, where a word no longer
-    reaches the match score)."""
+    """(layers, patches), mean over the networks. "guess": which patches make the network name the
+    word from the image alone, or guess it where it is hidden in the text `ids`. "match": which
+    patches make the text match, seen from the word; the paper's way (empty in the last layer, where
+    a word no longer reaches the match score)."""
     text = torch.tensor([word], device=data.device) if ids is None else ids
     at = [1 + i for i, w in enumerate(text.tolist()) if w == word]
     if how == "guess":
@@ -60,6 +60,8 @@ def word_map(nets, data: Data, x, word: int, ids=None, how: str = "guess") -> np
 
     def one(net):
         def guess(hidden):
+            if ids is None:
+                return net.name(hidden[1])[column]
             return net.mlm(hidden[at]).log_softmax(-1)[:, column].sum()
 
         return grad_cam(net, text, x, guess if how == "guess" else lambda h: net.itm(h[0])[0], at)
@@ -101,7 +103,7 @@ def maps() -> None:
     data = Data()
     word = data.words.index(WORD)
     x, fat, phrase = hepass_vectors()
-    x = torch.tensor(x).float()
+    x = torch.nn.functional.normalize(torch.tensor(x).float(), dim=-1)
     nets, plain = networks(data), networks(data, trained=False)
 
     def follow(m):
@@ -125,13 +127,12 @@ def maps() -> None:
         assert data.slides.split[i] == "test"
         own = data.x[data.first[i] : data.first[i] + data.n[i]].float()
         ids = report_with(data, i, word)
-        others = [w for w in dict.fromkeys(ids.tolist()) if w != word and data.target[w] >= 0]
         out[f"{s}|word"] = word_map(nets, data, own, word)[layer]
         out[f"{s}|in_report"] = word_map(nets, data, own, word, ids)[layer]
         out[f"{s}|paper"] = word_map(nets, data, own, word, ids, "match")[middle]
         out[f"{s}|untrained"] = word_map(plain, data, own, word)[layer]
-        if others:
-            out[f"{s}|others"] = np.stack([word_map(nets, data, own, w)[layer] for w in others])
+        for w in CFG["other_words"]:
+            out[f"{s}|{w}"] = word_map(nets, data, own, data.words.index(w))[layer]
     np.savez(OUT / "maps.npz", **out)
     print("maps for", len({k.split("|")[0] for k in out}), "slides")
 
@@ -153,6 +154,8 @@ def uses_image(nets, data: Data, rng) -> dict:
     and how often a hidden word is guessed; each with the right and with a swapped image."""
     from sklearn.metrics import roc_auc_score
 
+    from bp26.zeroshot import stratified_auc
+
     rows = np.flatnonzero(data.slides.split.eq("test"))
     wrong = data.others(rows, rng, CFG["wrong_reports"])
     swap = data.others(rows, rng, CFG["swaps"], any_text=True)
@@ -167,7 +170,8 @@ def uses_image(nets, data: Data, rng) -> dict:
     with torch.inference_mode():
         for i, w, s in zip(rows, wrong, swap, strict=True):
             texts = data.ids[torch.tensor([i, *w[w >= 0]])]
-            can = [t for t in dict.fromkeys(data.ids[i].tolist()) if data.target[t] >= 0]
+            may = data.ids[i][data.free[i]].tolist()
+            can = [t for t in dict.fromkeys(may) if data.target[t] >= 0]
             hidden = (
                 torch.stack([data.ids[i].masked_fill(data.ids[i] == t, MASK) for t in can])
                 if can
@@ -194,14 +198,12 @@ def uses_image(nets, data: Data, rng) -> dict:
             result = np.array(result)
             win.append([result[0, 0], result[1:, 0].mean()])
             guess.append([result[0, 1], result[1:, 1].mean()])
-            one, x = torch.tensor([[MASK]]), image(i)[None]
-            single.append(float(np.mean([
-                n.mlm(n(one, x)[0][0, 1]).log_softmax(-1)[data.target[word]].item() for n in nets
-            ])))  # fmt: skip
+            x = image(i)[None]
+            single.append(np.mean([n.named(x)[0, data.target[word]].item() for n in nets]))
     win, guess, cases = np.array(win), np.array(guess), data.slides.case_id.to_numpy()[rows]
     some = np.isfinite(guess[:, 0])
     label = data.slides.label_steatosis.to_numpy()[rows]
-    known = np.isfinite(label)
+    known, stratum = np.isfinite(label), data.slides.stratum.to_numpy()[rows]
     return {
         "slides": len(rows),
         "cases": len(set(cases)),
@@ -215,9 +217,12 @@ def uses_image(nets, data: Data, rng) -> dict:
             "swapped_image": interval(guess[some, 1], cases[some], rng),
             "difference": interval((guess[:, 0] - guess[:, 1])[some], cases[some], rng),
         },
-        "guessing_steatosis_from_the_image_alone_against_label": round(
-            float(roc_auc_score(label[known], np.array(single)[known])), 3
-        ),
+        "naming_steatosis_from_the_image_alone": {
+            "all": round(float(roc_auc_score(label[known], np.array(single)[known])), 3),
+            "same_lab_site_and_age": round(
+                stratified_auc(label[known], np.array(single)[known], stratum[known]), 3
+            ),
+        },
     }
 
 
@@ -242,10 +247,8 @@ def slide_maps(s, text, proj, saved) -> tuple[pd.DataFrame, np.ndarray, int, np.
     at = table.index.to_numpy()
     table["coarse_phrase"] = (coarse[:, f] - coarse[:, n])[at]
     table["allowed"] = (coarse[:, f] > coarse[:, a])[at]
-    for name in ("word", "in_report", "paper", "untrained"):
+    for name in ("word", "in_report", "paper", "untrained", *CFG["other_words"]):
         table[name] = saved[f"{s.slide_id}|{name}"][at]
-    if f"{s.slide_id}|others" in saved:
-        table["other_words"] = np.mean([place(v[at]) for v in saved[f"{s.slide_id}|others"]], 0)
     return table, coords, size, spots
 
 
@@ -274,24 +277,13 @@ def evaluate() -> None:
     print(json.dumps(report, indent=1), flush=True)
     proj, text = load_text_side()[0], load_model(EXTRA)[1].numpy()
     saved, read = np.load(OUT / "maps.npz"), readings()
-    names = [
-        "word",
-        "in_report",
-        "paper",
-        "untrained",
-        "other_words",
-        "coarse_phrase",
-        "fine_phrase",
-    ]
-    rows, agree, between = [], [], []
+    names = ["word", "in_report", "paper", "untrained", "coarse_phrase", "fine_phrase"]
+    rows, agree = [], []
     for s in chosen_slides().itertuples():
         table, coords, _, _ = slide_maps(s, text, proj, saved)
         ranks = table.drop(columns="allowed").apply(place)
-        agree.append(
-            {k: spearmanr(table[k], table.fine_phrase).statistic for k in names[:-1] if k in table}
-        )
-        if "other_words" in table:
-            between.append(spearmanr(table.word, table.other_words).statistic)
+        agree.append({k: spearmanr(table.word, table[k]).statistic
+                      for k in [*names[1:], *CFG["other_words"]]})  # fmt: skip
         where = {tuple(c): i for i, c in enumerate(coords.tolist())}
         for r in read[read.slide_id.eq(s.slide_id)].itertuples():
             rows.append({"slide_id": s.slide_id, "arm": r.arm, "fat": r.fat}
@@ -300,37 +292,35 @@ def evaluate() -> None:
     judged.to_csv(OUT / "judged.csv", index=False)
 
     def auc(frame, k):
-        frame = frame[frame[k].notna()]
+        """How often an area with fat has the higher rank in its slide; "other_words": mean of them."""
+        if k == "other_words":
+            return np.mean([roc_auc_score(frame.fat, frame[w]) for w in CFG["other_words"]])
         return roc_auc_score(frame.fat, frame[k])
 
-    def against(frame, other):
-        """AUROC of the word map minus another map, drawing slides."""
-        frame = frame[frame[other].notna()]
-        groups = list(frame.groupby("slide_id").indices.values())
-        draws = []
-        for _ in range(HEAT_CFG["n_boot"]):
+    def minus(frame, other):
+        """The word map minus another map, with a 95 % interval from drawing slides."""
+        groups, draws = list(frame.groupby("slide_id").indices.values()), []
+        while len(draws) < HEAT_CFG["n_boot"]:
             i = np.concatenate([groups[j] for j in rng.integers(len(groups), size=len(groups))])
             part = frame.iloc[i]
             if part.fat.nunique() == 2:
                 draws.append(auc(part, "word") - auc(part, other))
-        return [round(float(v), 3) for v in
-                (auc(frame, "word") - auc(frame, other), *np.percentile(draws, [2.5, 97.5]))]  # fmt: skip
+        low, high = np.percentile(draws, [2.5, 97.5])
+        return [round(float(v), 3) for v in (auc(frame, "word") - auc(frame, other), low, high)]
 
     for name, part in (
-        ("random_areas", judged[judged.arm.eq("random")]),
+        ("random_areas", judged[judged.arm.eq("random")]),  # decides; the others are context
         ("bands_of_phrase_map", judged[judged.arm.isin(["hot", "medium", "cold"])]),
         ("all_readings", judged),
     ):
         report[name] = {
             "areas": len(part), "with_fat": int(part.fat.sum()),
-            "auc_of_rank_in_slide": {k: round(auc(part, k), 3) for k in names},
-            "word_map_minus": {k: against(part, k) for k in names[1:]},
+            "auc_of_rank_in_slide": {
+                k: round(float(auc(part, k)), 3) for k in [*names, "other_words", *CFG["other_words"]]},
+            "word_map_minus": {k: minus(part, k) for k in [*names[1:], "other_words"]},
         }  # fmt: skip
-    report["median_rank_correlation_with_fine_phrase_map"] = (
+    report["median_rank_correlation_of_the_word_map_with"] = (
         pd.DataFrame(agree).median().round(3).to_dict()
-    )
-    report["median_rank_correlation_word_map_with_other_words"] = round(
-        float(np.median(between)), 3
     )
     (OUT / "report.json").write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
@@ -348,8 +338,9 @@ def cut(workers: int) -> None:
     saved, rows, same, slides = np.load(OUT / "maps.npz"), [], 0, 0
     for s in chosen_slides().sample(frac=1, random_state=rng).itertuples():
         table, coords, size, spots = slide_maps(s, text, proj, saved)
-        phrase = table.fine_phrase.where(table.allowed | ~table.allowed.any())
-        picks = {"word": table.word.idxmax(), "phrase": phrase.idxmax()}
+        if table.allowed.any():  # the same rule against ordinary fat tissue for both maps
+            table = table[table.allowed]
+        picks = {"word": table.word.idxmax(), "phrase": table.fine_phrase.idxmax()}
         slides += 1
         if picks["word"] == picks["phrase"]:
             same += 1

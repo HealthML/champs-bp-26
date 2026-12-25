@@ -16,7 +16,9 @@ SMALL = {
 
 @pytest.fixture
 def made_up(tmp_path, monkeypatch):
-    """600 slides, 8 words. Every word has its own kind of patch, unrelated to its text vector."""
+    """600 slides, 9 words. Words 0 to 7 have their own kind of patch, unrelated to their text
+    vector. Word 8 only goes with word 0 and means the same patches, like "macrovesicular" and
+    "steatosis"."""
     for k, v in SMALL.items():
         monkeypatch.setitem(fuse.CFG, k, v)
     rng = np.random.default_rng(0)
@@ -25,7 +27,7 @@ def made_up(tmp_path, monkeypatch):
     def unit(a):
         return a / np.linalg.norm(a, axis=-1, keepdims=True)
 
-    vectors, looks = unit(rng.normal(size=(words, 768))), unit(rng.normal(size=(words, 768)))
+    vectors, looks = unit(rng.normal(size=(words + 1, 768))), unit(rng.normal(size=(words, 768)))
     patches = unit(rng.normal(size=(n, size, 768)))
     ids, truth = np.zeros((n, 6), int), np.zeros((n, size), int)
     for i in range(n):
@@ -35,9 +37,11 @@ def made_up(tmp_path, monkeypatch):
             at = slice(5 * k, 5 * k + 5)
             patches[i, at] = unit(2 * looks[w] + unit(rng.normal(size=(5, 768))))
             truth[i, at] = w + 2
+        if 0 in some and rng.random() < 0.6:
+            ids[i, len(some)] = words + 2
     np.save(tmp_path / "patches.npy", patches.reshape(-1, 768).astype(np.float16))
-    names = [f"w{i}" for i in range(words)]
-    np.savez(tmp_path / "texts.npz", ids=ids, words=np.array(names), target=np.array(names),
+    names = [f"w{i}" for i in range(words + 1)]
+    np.savez(tmp_path / "texts.npz", ids=ids, free=ids > 0, words=np.array(names), target=np.array(names),
              vectors=np.concatenate([np.zeros((2, 768)), vectors]))  # fmt: skip
     pd.DataFrame({
         "slide_id": range(n), "case_id": range(n), "stratum": np.arange(n) % 3,
@@ -59,33 +63,34 @@ def test_training_finds_the_patches_of_each_word_without_being_told(made_up):
         gap = net.match(data.ids[rows], x) > net.match(data.ids[wrong], x)
     assert gap.float().mean() > 0.9
     for in_report in (True, False):
-        own, other = [], []
+        own, other = {}, []
         for i in rows:
             ids = data.ids[i][data.ids[i] > 0]
             x = data.x[i * 40 : i * 40 + 40].float()
             for w in ids.tolist():
                 heat = fuse_check.word_map([net], data, x, w, ids if in_report else None)[1]
-                own.append(roc_auc_score(truth[i] == w, heat))
-                other += [roc_auc_score(truth[i] == v, heat) for v in set(ids.tolist()) - {w}]
-        assert np.mean(own) > 0.85 and np.mean(own) > np.mean(other) + 0.2
+                means = 2 if w == 10 else w
+                own.setdefault(w, []).append(roc_auc_score(truth[i] == means, heat))
+                other += [
+                    roc_auc_score(truth[i] == v, heat) for v in set(ids.tolist()) - {w, 2, 10}
+                ]
+        found = np.mean(sum(own.values(), []))
+        # inside the report a word can also be guessed from its neighbours, without looking
+        assert found > (0.75 if in_report else 0.9) and found > np.mean(other) + 0.2
+        if not in_report:  # two words for one finding must not push each other away from it
+            assert np.mean(own[2]) > 0.85 and np.mean(own[10]) > 0.85
 
 
 def test_hidden_words_leave_no_copy_and_only_targets_are_hidden():
-    ids = torch.tensor([[2, 3, 2, 4, 0], [4, 4, 0, 0, 0]])
-    target = torch.tensor([-1, -1, 0, 1, -1])  # word 4 is never guessed
+    ids = torch.tensor([[2, 3, 2, 4, 2], [4, 4, 0, 0, 0]])
+    goal = torch.tensor([[0, 1, 0, -1, -1], [-1] * 5])  # word 4 and the last word 2 are not guessed
     for seed in range(20):
-        hidden, answer = fuse.hide(ids, target, torch.Generator().manual_seed(seed))
+        hidden, answer = fuse.hide(ids, goal, torch.Generator().manual_seed(seed))
         assert (hidden[1] == ids[1]).all() and (answer[1] == -1).all()
-        assert (hidden[0] == 1).any() and (hidden[0, 0] == 1) == (hidden[0, 2] == 1)
-        assert ((answer >= 0) == (hidden == 1)).all()
-        assert (target[ids][answer >= 0] == answer[answer >= 0]).all()
-
-
-def test_one_word_is_hidden_without_its_report():
-    ids, target = torch.tensor([[2, 3, 0], [4, 0, 0]]), torch.tensor([-1, -1, 0, 1, -1])
-    got = {tuple(fuse.one_word(ids, target, torch.Generator().manual_seed(s))[1].tolist())
-           for s in range(30)}  # fmt: skip
-    assert got == {(0, -1), (1, -1)}
+        gone = hidden[0] == 1
+        assert gone.any() and gone[0] == gone[2] == gone[4]  # also the copy in a negation
+        assert ((answer[0] >= 0) == (gone & (goal[0] >= 0))).all()
+        assert (goal[0][answer[0] >= 0] == answer[0][answer[0] >= 0]).all()
 
 
 def test_split_keeps_cases_together_and_locked_cases_out_of_training():
