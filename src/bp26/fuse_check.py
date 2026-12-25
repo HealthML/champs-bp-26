@@ -1,0 +1,362 @@
+"""Does the fuse network use the image, does its word heatmap follow the word, and is it better than
+today's phrase map?
+
+`maps` chooses the layer on public images and writes one "steatosis" map per checked slide.
+`evaluate` runs the tests that need no new reading. `cut` and `blind` are the blind comparison.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import h5py
+import numpy as np
+import pandas as pd
+import torch
+
+from bp26.area_levels import OUT as LEVELS_OUT
+from bp26.fine_check import CFG as FINE
+from bp26.fine_check import EXTRA, WORDS, chosen_slides, compare
+from bp26.fuse import CFG, MASK, OUT, PAD, Data, Fuse
+from bp26.grey_check import slide_signals, write
+from bp26.heatmap import CFG as HEAT_CFG
+
+WORD = "steatosis"
+SCORES = Path(FINE["out_dir"]) / "scores"
+
+
+def networks(data: Data, trained: bool = True) -> list[Fuse]:
+    nets = []
+    for seed in CFG["seeds"]:
+        torch.manual_seed(seed)
+        net = Fuse(data.vectors, data.n_targets)
+        if trained:
+            net.load_state_dict(torch.load(OUT / "nets" / f"seed_{seed}.pt", map_location="cpu"))
+        nets.append(net.to(data.device).eval())
+    return nets
+
+
+def grad_cam(net: Fuse, ids: torch.Tensor, x: torch.Tensor) -> np.ndarray:
+    """One slide: (layers, words, patches). Attention times the positive gradient of the match
+    score, averaged over heads, as in "Align before Fuse"; each map sums to 1."""
+    with torch.enable_grad():
+        hidden, attn = net(ids[None], x[None])
+        grads = torch.autograd.grad(net.itm(hidden[:, 0]).sum(), attn)
+    found = torch.stack(
+        [(a * g.clamp(min=0)).mean(1)[0, 1:] for a, g in zip(attn, grads, strict=True)]
+    )
+    found = found.detach()
+    return (found / found.sum(-1, keepdim=True).clamp(min=1e-30)).cpu().numpy()
+
+
+def word_map(nets, ids, x, word: int) -> np.ndarray:
+    """Mean over the networks: (layers, patches); a word that occurs twice is averaged."""
+    return np.mean([grad_cam(n, ids, x)[:, (ids == word).cpu().numpy()].mean(1) for n in nets], 0)
+
+
+def text_with(data: Data, i: int, word: int) -> torch.Tensor:
+    """The slide's own report words, or the word alone if the report does not hold it."""
+    ids = data.ids[i]
+    alone = torch.full_like(ids, PAD)
+    alone[0] = word
+    return ids[ids != PAD] if (ids == word).any() else alone[:1]
+
+
+def hepass_vectors(workers: int = 16) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Public images as patches of one slide: embeddings, marked fat shares, phrase map."""
+    from PIL import Image
+
+    from bp26.heatmap import load_model
+
+    path = OUT / "hepass.npz"
+    if not path.exists():
+        torch.set_num_threads(workers)
+        data = np.load(Path(HEAT_CFG["hepass"]["images"]).expanduser())
+        model, text = load_model(EXTRA)
+        found = []
+        with torch.inference_mode():
+            for i in range(0, len(data["x"]), 16):
+                images = [model.eval_transform(Image.fromarray(im)) for im in data["x"][i : i + 16]]
+                found.append(model.encode_image(torch.stack(images)).numpy())
+        np.savez(path, x=np.concatenate(found), fat=data["y"].mean((1, 2)), text=text.numpy())
+    saved = np.load(path)
+    phrase = saved["x"] @ (saved["text"][WORDS.index("fat")] - saved["text"][WORDS.index("normal")])
+    return saved["x"], saved["fat"], phrase
+
+
+def maps() -> None:
+    from scipy.stats import spearmanr
+
+    data = Data()
+    word = data.words.index(WORD)
+    x, fat, phrase = hepass_vectors()
+    x = torch.tensor(x).float()
+    nets, plain = networks(data), networks(data, trained=False)
+    alone = torch.tensor([word])
+    public = {
+        name: [round(float(spearmanr(m, fat).statistic), 3) for m in word_map(some, alone, x, word)]
+        for name, some in (("trained", nets), ("untrained", plain))
+    }
+    layer = int(np.argmax(public["trained"]))
+    public |= {"phrase_map": round(float(spearmanr(phrase, fat).statistic), 3), "layer": layer + 1}
+    public["each_network"] = [
+        round(float(spearmanr(word_map([n], alone, x, word)[layer], fat).statistic), 3)
+        for n in nets
+    ]
+    (OUT / "public.json").write_text(json.dumps(public, indent=1))
+    print(json.dumps(public, indent=1))
+    row = {s: i for i, s in enumerate(data.slides.slide_id)}
+    out = {}
+    for s in chosen_slides().slide_id:
+        i = row[s]
+        assert data.slides.split[i] == "test"
+        own = data.x[data.first[i] : data.first[i] + data.n[i]].float()
+        ids = text_with(data, i, word)
+        others = [w for w in dict.fromkeys(ids.tolist()) if w != word and data.target[w] >= 0]
+        out[f"{s}|word"] = word_map(nets, ids, own, word)[layer]
+        out[f"{s}|alone"] = word_map(nets, alone, own, word)[layer]
+        out[f"{s}|untrained"] = word_map(plain, ids, own, word)[layer]
+        if others:
+            out[f"{s}|others"] = np.stack([word_map(nets, ids, own, w)[layer] for w in others])
+    np.savez(OUT / "maps.npz", **out)
+    print("maps for", len({k.split("|")[0] for k in out}), "slides")
+
+
+# ---------------------------------------------------------------- tests without new readings
+
+
+def interval(values: np.ndarray, cases: np.ndarray, rng) -> list[float]:
+    """Mean and 95 % interval, drawing cases."""
+    groups = pd.Series(values).groupby(cases).agg(["sum", "size"]).to_numpy()
+    pick = rng.integers(len(groups), size=(HEAT_CFG["n_boot"], len(groups)))
+    draws = groups[pick].sum(1)
+    low, high = np.percentile(draws[:, 0] / draws[:, 1], [2.5, 97.5])
+    return [round(float(v), 3) for v in (values.mean(), low, high)]
+
+
+def uses_image(nets, data: Data, rng) -> dict:
+    """On unseen cases: how often the right report beats a wrong one of the same lab, site and age,
+    and how often a hidden word is guessed; each with the right and with a swapped image."""
+    from sklearn.metrics import roc_auc_score
+
+    rows = np.flatnonzero(data.slides.split.eq("test"))
+    wrong = data.others(rows, rng, CFG["wrong_reports"])
+    swap = data.others(rows, rng, CFG["swaps"], any_text=True)
+    keep = (wrong[:, 0] >= 0) & (swap[:, 0] >= 0)
+    rows, wrong, swap = rows[keep], wrong[keep], swap[keep]
+    word = data.words.index(WORD)
+
+    def image(i):
+        return data.x[data.first[i] : data.first[i] + data.n[i]].float()
+
+    win, guess, single = [], [], []
+    with torch.inference_mode():
+        for i, w, s in zip(rows, wrong, swap, strict=True):
+            texts = data.ids[torch.tensor([i, *w[w >= 0]])]
+            can = [t for t in dict.fromkeys(data.ids[i].tolist()) if data.target[t] >= 0]
+            hidden = (
+                torch.stack([data.ids[i].masked_fill(data.ids[i] == t, MASK) for t in can])
+                if can
+                else None
+            )
+            result = []
+            for j in (i, *s[s >= 0]):
+                x = image(j)
+                score = torch.stack(
+                    [n.match(texts, x.expand(len(texts), -1, -1)) for n in nets]
+                ).mean(0)
+                result.append(
+                    [float(((score[0] > score[1:]) + 0.5 * (score[0] == score[1:])).float().mean())]
+                )
+                if can:
+                    logit = torch.stack([
+                        n.mlm(n(hidden, x.expand(len(can), -1, -1))[0][:, 1:]).log_softmax(-1) for n in nets
+                    ]).mean(0)  # fmt: skip
+                    at = [int((h == MASK).nonzero()[0]) for h in hidden]
+                    best = logit[range(len(can)), at].argmax(-1)
+                    result[-1].append(float((best == data.target[can]).float().mean()))
+                else:
+                    result[-1].append(np.nan)
+            result = np.array(result)
+            win.append([result[0, 0], result[1:, 0].mean()])
+            guess.append([result[0, 1], result[1:, 1].mean()])
+            one = torch.tensor([[word]])
+            single.append(float(np.mean([n.match(one, image(i)[None]).item() for n in nets])))
+    win, guess, cases = np.array(win), np.array(guess), data.slides.case_id.to_numpy()[rows]
+    some = np.isfinite(guess[:, 0])
+    label = data.slides.label_steatosis.to_numpy()[rows]
+    known = np.isfinite(label)
+    return {
+        "slides": len(rows),
+        "cases": len(set(cases)),
+        "right_report_beats_wrong": {
+            "right_image": interval(win[:, 0], cases, rng),
+            "swapped_image": interval(win[:, 1], cases, rng),
+            "difference": interval(win[:, 0] - win[:, 1], cases, rng),
+        },
+        "hidden_word_guessed": {
+            "right_image": interval(guess[some, 0], cases[some], rng),
+            "swapped_image": interval(guess[some, 1], cases[some], rng),
+            "difference": interval((guess[:, 0] - guess[:, 1])[some], cases[some], rng),
+        },
+        "match_with_the_word_alone_against_label": round(
+            float(roc_auc_score(label[known], np.array(single)[known])), 3
+        ),
+    }
+
+
+def place(values: np.ndarray) -> np.ndarray:
+    """Rank within the slide, 0 to 1; ties share a rank."""
+    from scipy.stats import rankdata
+
+    return (rankdata(values) - 0.5) / len(values)
+
+
+def slide_maps(s, text, proj, saved) -> tuple[pd.DataFrame, np.ndarray, int, np.ndarray]:
+    """All maps of one slide per stored patch that holds a scored quarter; also the corners and size
+    of its patches and the scored quarters."""
+    f, n, a = (WORDS.index(w) for w in ("fat", "normal", "adipose"))
+    found, coords, size, spots = slide_signals(s, text, proj)
+    heat = np.load(SCORES / f"{s.slide_id}.npz")["heat"]
+    with h5py.File(s.bag) as handle:
+        x = handle["features"][:].astype(np.float32) @ proj
+    coarse = x @ text.T / np.linalg.norm(x, axis=1, keepdims=True)
+    fine = pd.Series(heat[:, f] - heat[:, n]).groupby(spots[:, 0]).mean()
+    table = pd.DataFrame({"fine_phrase": fine})
+    at = table.index.to_numpy()
+    table["coarse_phrase"] = (coarse[:, f] - coarse[:, n])[at]
+    table["allowed"] = (coarse[:, f] > coarse[:, a])[at]
+    for name in ("word", "alone", "untrained"):
+        table[name] = saved[f"{s.slide_id}|{name}"][at]
+    if f"{s.slide_id}|others" in saved:
+        table["other_words"] = np.mean([place(v[at]) for v in saved[f"{s.slide_id}|others"]], 0)
+    return table, coords, size, spots
+
+
+def readings() -> pd.DataFrame:
+    """Every area of the 70 slides that was read blind before, with fat yes or no."""
+    first = pd.read_csv(Path(FINE["out_dir"]) / "key.csv")
+    said = json.loads((Path(FINE["out_dir"]) / "report.json").read_text())["answers"]["liver_fat"]
+    first["fat"] = first.number.isin(said)
+    second = pd.read_csv(LEVELS_OUT / "key.csv")
+    answers = json.loads((LEVELS_OUT / "report.json").read_text())["answers"]
+    said = {int(n) for part in answers.values() for n in part.split(",")}
+    second["fat"] = second.number.isin(said)
+    return pd.concat([first.assign(check="hottest_or_random"), second.assign(check="bands")])
+
+
+def evaluate() -> None:
+    from scipy.stats import spearmanr
+    from sklearn.metrics import roc_auc_score
+
+    from bp26.heatmap import load_model
+    from bp26.zeroshot import load_text_side
+
+    rng = np.random.default_rng(CFG["seed"])
+    data = Data()
+    report = {"image": uses_image(networks(data), data, rng)}
+    print(json.dumps(report, indent=1), flush=True)
+    proj, text = load_text_side()[0], load_model(EXTRA)[1].numpy()
+    saved, read = np.load(OUT / "maps.npz"), readings()
+    names = ["word", "alone", "untrained", "other_words", "coarse_phrase", "fine_phrase"]
+    rows, agree, between = [], [], []
+    for s in chosen_slides().itertuples():
+        table, coords, _, _ = slide_maps(s, text, proj, saved)
+        ranks = table.drop(columns="allowed").apply(place)
+        agree.append(
+            {k: spearmanr(table[k], table.fine_phrase).statistic for k in names[:-1] if k in table}
+        )
+        if "other_words" in table:
+            between.append(spearmanr(table.word, table.other_words).statistic)
+        where = {tuple(c): i for i, c in enumerate(coords.tolist())}
+        for r in read[read.slide_id.eq(s.slide_id)].itertuples():
+            rows.append({"slide_id": s.slide_id, "arm": r.arm, "fat": r.fat}
+                        | ranks.loc[where[(r.x, r.y)]].to_dict())  # fmt: skip
+    judged = pd.DataFrame(rows)
+    judged.to_csv(OUT / "judged.csv", index=False)
+
+    def auc(frame, k):
+        frame = frame[frame[k].notna()]
+        return roc_auc_score(frame.fat, frame[k])
+
+    def against(frame, other):
+        """AUROC of the word map minus another map, drawing slides."""
+        frame = frame[frame[other].notna()]
+        groups = list(frame.groupby("slide_id").indices.values())
+        draws = []
+        for _ in range(HEAT_CFG["n_boot"]):
+            i = np.concatenate([groups[j] for j in rng.integers(len(groups), size=len(groups))])
+            part = frame.iloc[i]
+            if part.fat.nunique() == 2:
+                draws.append(auc(part, "word") - auc(part, other))
+        return [round(float(v), 3) for v in
+                (auc(frame, "word") - auc(frame, other), *np.percentile(draws, [2.5, 97.5]))]  # fmt: skip
+
+    for name, part in (
+        ("random_areas", judged[judged.arm.eq("random")]),
+        ("bands_of_phrase_map", judged[judged.arm.isin(["hot", "medium", "cold"])]),
+        ("all_readings", judged),
+    ):
+        report[name] = {
+            "areas": len(part), "with_fat": int(part.fat.sum()),
+            "auc_of_rank_in_slide": {k: round(auc(part, k), 3) for k in names},
+            "word_map_minus": {k: against(part, k) for k in names[1:]},
+        }  # fmt: skip
+    report["median_rank_correlation_with_fine_phrase_map"] = (
+        pd.DataFrame(agree).median().round(3).to_dict()
+    )
+    report["median_rank_correlation_word_map_with_other_words"] = round(
+        float(np.median(between)), 3
+    )
+    (OUT / "report.json").write_text(json.dumps(report, indent=1))
+    print(json.dumps(report, indent=1))
+
+
+# ---------------------------------------------------------------- blind comparison
+
+
+def cut(workers: int) -> None:
+    from bp26.heatmap import load_model
+    from bp26.zeroshot import load_text_side
+
+    rng = np.random.default_rng(CFG["seed"])
+    proj, text = load_text_side()[0], load_model(EXTRA)[1].numpy()
+    saved, rows, same, slides = np.load(OUT / "maps.npz"), [], 0, 0
+    for s in chosen_slides().sample(frac=1, random_state=rng).itertuples():
+        table, coords, size, spots = slide_maps(s, text, proj, saved)
+        phrase = table.fine_phrase.where(table.allowed | ~table.allowed.any())
+        picks = {"word": table.word.idxmax(), "phrase": phrase.idxmax()}
+        slides += 1
+        if picks["word"] == picks["phrase"]:
+            same += 1
+        else:
+            for arm, p in picks.items():
+                x, y = coords[p]
+                q = int(rng.choice(spots[spots[:, 0] == p, 1]))
+                rows.append({"slide_id": s.slide_id, "arm": arm, "wsi": s.wsi, "size": size,
+                             "x": int(x), "y": int(y), "quarter": q})  # fmt: skip
+        if slides == CFG["blind_slides"]:
+            break
+    write(pd.DataFrame(rows), OUT / "blind", rng, workers)
+    print("slides", slides, "| both maps pick the same patch:", same)
+
+
+def blind(liver_fat: str) -> dict:
+    key = pd.read_csv(OUT / "blind" / "key.csv")
+    said = {int(n) for n in liver_fat.split(",") if n}
+    key["fat"] = key.number.isin(said)
+    table = key.pivot(index="slide_id", columns="arm", values="fat")
+    report = {
+        "slides_where_the_maps_differ": len(table),
+        "liver_fat": {k: int(v) for k, v in table.sum().items()},
+        "word_vs_phrase": compare(table, "word", "phrase"),
+        "answers": sorted(said),
+    }
+    (OUT / "blind" / "report.json").write_text(json.dumps(report, indent=1))
+    print(json.dumps({k: v for k, v in report.items() if k != "answers"}, indent=1))
+    return report
+
+
+if __name__ == "__main__":
+    {"maps": lambda: maps(), "evaluate": lambda: evaluate(), "cut": lambda: cut(int(sys.argv[2])),
+     "blind": lambda: blind(sys.argv[2])}[sys.argv[1]]()  # fmt: skip
