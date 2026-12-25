@@ -9,7 +9,7 @@ torch = pytest.importorskip("torch")
 from bp26 import fuse, fuse_check  # noqa: E402
 
 SMALL = {
-    "width": 64, "heads": 2, "layers": 2, "dropout": 0.1, "patches": 40, "batch": 32,
+    "width": 64, "heads": 2, "layers": 3, "dropout": 0.1, "patches": 40, "batch": 32,
     "epochs": 25, "patience": 25, "lr": 2e-3, "warmup": 20, "max_words": 6, "seeds": [1],
 }  # fmt: skip
 
@@ -58,15 +58,16 @@ def test_training_finds_the_patches_of_each_word_without_being_told(made_up):
     with torch.inference_mode():
         gap = net.match(data.ids[rows], x) > net.match(data.ids[wrong], x)
     assert gap.float().mean() > 0.9
-    own, other = [], []
-    for i in rows:
-        ids = data.ids[i][data.ids[i] > 0]
-        for w in ids.tolist():
-            heat = fuse_check.word_map([net], ids, data.x[i * 40 : i * 40 + 40].float(), w)[-1]
-            own.append(roc_auc_score(truth[i] == w, heat))
-            for v in set(ids.tolist()) - {w}:
-                other.append(roc_auc_score(truth[i] == v, heat))
-    assert np.mean(own) > 0.85 and np.mean(own) > np.mean(other) + 0.2
+    for in_report in (True, False):
+        own, other = [], []
+        for i in rows:
+            ids = data.ids[i][data.ids[i] > 0]
+            x = data.x[i * 40 : i * 40 + 40].float()
+            for w in ids.tolist():
+                heat = fuse_check.word_map([net], data, x, w, ids if in_report else None)[1]
+                own.append(roc_auc_score(truth[i] == w, heat))
+                other += [roc_auc_score(truth[i] == v, heat) for v in set(ids.tolist()) - {w}]
+        assert np.mean(own) > 0.85 and np.mean(own) > np.mean(other) + 0.2
 
 
 def test_hidden_words_leave_no_copy_and_only_targets_are_hidden():
@@ -78,6 +79,13 @@ def test_hidden_words_leave_no_copy_and_only_targets_are_hidden():
         assert (hidden[0] == 1).any() and (hidden[0, 0] == 1) == (hidden[0, 2] == 1)
         assert ((answer >= 0) == (hidden == 1)).all()
         assert (target[ids][answer >= 0] == answer[answer >= 0]).all()
+
+
+def test_one_word_is_hidden_without_its_report():
+    ids, target = torch.tensor([[2, 3, 0], [4, 0, 0]]), torch.tensor([-1, -1, 0, 1, -1])
+    got = {tuple(fuse.one_word(ids, target, torch.Generator().manual_seed(s))[1].tolist())
+           for s in range(30)}  # fmt: skip
+    assert got == {(0, -1), (1, -1)}
 
 
 def test_split_keeps_cases_together_and_locked_cases_out_of_training():

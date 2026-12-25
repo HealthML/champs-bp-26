@@ -36,30 +36,41 @@ def networks(data: Data, trained: bool = True) -> list[Fuse]:
     return nets
 
 
-def grad_cam(net: Fuse, ids: torch.Tensor, x: torch.Tensor) -> np.ndarray:
-    """One slide: (layers, words, patches). Attention times the positive gradient of the match
-    score, averaged over heads, as in "Align before Fuse"; each map sums to 1."""
+def grad_cam(net: Fuse, ids: torch.Tensor, x: torch.Tensor, score, at: list[int]) -> np.ndarray:
+    """One slide: (layers, patches). Attention of the words at `at` times the positive gradient of
+    `score`, averaged over heads, as in "Align before Fuse"; each map sums to 1."""
     with torch.enable_grad():
         hidden, attn = net(ids[None], x[None])
-        grads = torch.autograd.grad(net.itm(hidden[:, 0]).sum(), attn)
-    found = torch.stack(
-        [(a * g.clamp(min=0)).mean(1)[0, 1:] for a, g in zip(attn, grads, strict=True)]
-    )
-    found = found.detach()
+        grads = torch.autograd.grad(score(hidden[0]), attn)
+    maps = [(a * g.clamp(min=0)).mean(1)[0, at].sum(0) for a, g in zip(attn, grads, strict=True)]
+    found = torch.stack(maps).detach()
     return (found / found.sum(-1, keepdim=True).clamp(min=1e-30)).cpu().numpy()
 
 
-def word_map(nets, ids, x, word: int) -> np.ndarray:
-    """Mean over the networks: (layers, patches); a word that occurs twice is averaged."""
-    return np.mean([grad_cam(n, ids, x)[:, (ids == word).cpu().numpy()].mean(1) for n in nets], 0)
+def word_map(nets, data: Data, x, word: int, ids=None, how: str = "guess") -> np.ndarray:
+    """(layers, patches), mean over the networks. "guess": hide the word and ask which patches make
+    the network guess it, within the text `ids` or without any text. "match": which patches make the
+    text match, seen from the word; the paper's way (empty in the last layer, where a word no longer
+    reaches the match score)."""
+    text = torch.tensor([word], device=data.device) if ids is None else ids
+    at = [1 + i for i, w in enumerate(text.tolist()) if w == word]
+    if how == "guess":
+        text = text.masked_fill(text == word, MASK)
+    column = data.target[word]
+
+    def one(net):
+        def guess(hidden):
+            return net.mlm(hidden[at]).log_softmax(-1)[:, column].sum()
+
+        return grad_cam(net, text, x, guess if how == "guess" else lambda h: net.itm(h[0])[0], at)
+
+    return np.mean([one(net) for net in nets], 0)
 
 
-def text_with(data: Data, i: int, word: int) -> torch.Tensor:
+def report_with(data: Data, i: int, word: int) -> torch.Tensor:
     """The slide's own report words, or the word alone if the report does not hold it."""
     ids = data.ids[i]
-    alone = torch.full_like(ids, PAD)
-    alone[0] = word
-    return ids[ids != PAD] if (ids == word).any() else alone[:1]
+    return ids[ids != PAD] if (ids == word).any() else torch.tensor([word], device=data.device)
 
 
 def hepass_vectors(workers: int = 16) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -92,32 +103,35 @@ def maps() -> None:
     x, fat, phrase = hepass_vectors()
     x = torch.tensor(x).float()
     nets, plain = networks(data), networks(data, trained=False)
-    alone = torch.tensor([word])
-    public = {
-        name: [round(float(spearmanr(m, fat).statistic), 3) for m in word_map(some, alone, x, word)]
+
+    def follow(m):
+        return round(float(spearmanr(m, fat).statistic), 3) if np.ptp(m) else None
+
+    public = {"phrase_map": follow(phrase)} | {
+        f"{how}_{name}": [follow(m) for m in word_map(some, data, x, word, how=how)]
+        for how in ("guess", "match")
         for name, some in (("trained", nets), ("untrained", plain))
     }
-    layer = int(np.argmax(public["trained"]))
-    public |= {"phrase_map": round(float(spearmanr(phrase, fat).statistic), 3), "layer": layer + 1}
-    public["each_network"] = [
-        round(float(spearmanr(word_map([n], alone, x, word)[layer], fat).statistic), 3)
-        for n in nets
-    ]
+    layer = int(np.argmax(public["guess_trained"]))
+    public["layer"] = layer + 1
+    public["each_network"] = [follow(word_map([n], data, x, word)[layer]) for n in nets]
+    middle = int(np.argmax([v if v is not None else -1 for v in public["match_trained"]]))
+    public["layer_match"] = middle + 1
     (OUT / "public.json").write_text(json.dumps(public, indent=1))
     print(json.dumps(public, indent=1))
-    row = {s: i for i, s in enumerate(data.slides.slide_id)}
-    out = {}
+    row, out = {s: i for i, s in enumerate(data.slides.slide_id)}, {}
     for s in chosen_slides().slide_id:
         i = row[s]
         assert data.slides.split[i] == "test"
         own = data.x[data.first[i] : data.first[i] + data.n[i]].float()
-        ids = text_with(data, i, word)
+        ids = report_with(data, i, word)
         others = [w for w in dict.fromkeys(ids.tolist()) if w != word and data.target[w] >= 0]
-        out[f"{s}|word"] = word_map(nets, ids, own, word)[layer]
-        out[f"{s}|alone"] = word_map(nets, alone, own, word)[layer]
-        out[f"{s}|untrained"] = word_map(plain, ids, own, word)[layer]
+        out[f"{s}|word"] = word_map(nets, data, own, word)[layer]
+        out[f"{s}|in_report"] = word_map(nets, data, own, word, ids)[layer]
+        out[f"{s}|paper"] = word_map(nets, data, own, word, ids, "match")[middle]
+        out[f"{s}|untrained"] = word_map(plain, data, own, word)[layer]
         if others:
-            out[f"{s}|others"] = np.stack([word_map(nets, ids, own, w)[layer] for w in others])
+            out[f"{s}|others"] = np.stack([word_map(nets, data, own, w)[layer] for w in others])
     np.savez(OUT / "maps.npz", **out)
     print("maps for", len({k.split("|")[0] for k in out}), "slides")
 
@@ -180,8 +194,10 @@ def uses_image(nets, data: Data, rng) -> dict:
             result = np.array(result)
             win.append([result[0, 0], result[1:, 0].mean()])
             guess.append([result[0, 1], result[1:, 1].mean()])
-            one = torch.tensor([[word]])
-            single.append(float(np.mean([n.match(one, image(i)[None]).item() for n in nets])))
+            one, x = torch.tensor([[MASK]]), image(i)[None]
+            single.append(float(np.mean([
+                n.mlm(n(one, x)[0][0, 1]).log_softmax(-1)[data.target[word]].item() for n in nets
+            ])))  # fmt: skip
     win, guess, cases = np.array(win), np.array(guess), data.slides.case_id.to_numpy()[rows]
     some = np.isfinite(guess[:, 0])
     label = data.slides.label_steatosis.to_numpy()[rows]
@@ -199,7 +215,7 @@ def uses_image(nets, data: Data, rng) -> dict:
             "swapped_image": interval(guess[some, 1], cases[some], rng),
             "difference": interval((guess[:, 0] - guess[:, 1])[some], cases[some], rng),
         },
-        "match_with_the_word_alone_against_label": round(
+        "guessing_steatosis_from_the_image_alone_against_label": round(
             float(roc_auc_score(label[known], np.array(single)[known])), 3
         ),
     }
@@ -226,7 +242,7 @@ def slide_maps(s, text, proj, saved) -> tuple[pd.DataFrame, np.ndarray, int, np.
     at = table.index.to_numpy()
     table["coarse_phrase"] = (coarse[:, f] - coarse[:, n])[at]
     table["allowed"] = (coarse[:, f] > coarse[:, a])[at]
-    for name in ("word", "alone", "untrained"):
+    for name in ("word", "in_report", "paper", "untrained"):
         table[name] = saved[f"{s.slide_id}|{name}"][at]
     if f"{s.slide_id}|others" in saved:
         table["other_words"] = np.mean([place(v[at]) for v in saved[f"{s.slide_id}|others"]], 0)
@@ -258,7 +274,15 @@ def evaluate() -> None:
     print(json.dumps(report, indent=1), flush=True)
     proj, text = load_text_side()[0], load_model(EXTRA)[1].numpy()
     saved, read = np.load(OUT / "maps.npz"), readings()
-    names = ["word", "alone", "untrained", "other_words", "coarse_phrase", "fine_phrase"]
+    names = [
+        "word",
+        "in_report",
+        "paper",
+        "untrained",
+        "other_words",
+        "coarse_phrase",
+        "fine_phrase",
+    ]
     rows, agree, between = [], [], []
     for s in chosen_slides().itertuples():
         table, coords, _, _ = slide_maps(s, text, proj, saved)

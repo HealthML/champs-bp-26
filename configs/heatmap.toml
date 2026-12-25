@@ -136,8 +136,14 @@ warmup = 200              # steps
 seeds = [1, 2, 3]         # the map is the mean over the three networks
 wrong_reports = 5         # per test slide
 swaps = 5                 # repeats with the image of another slide from the same group
-# Word map: Grad-CAM of the match score on one cross-attention layer, as in the paper. The layer is
-# chosen on public images only (HEPASS: 385 images as one slide, rank correlation with marked fat).
+# Word map: Grad-CAM on one cross-attention layer, as in the paper, but of another score. On made-up
+# slides (tests/test_fuse.py) the paper's score, the match of text and image, does not lead back to
+# the patches of a word: it can read the slide without the word. The guessing task does: hide the
+# word and ask which patches make the network guess it. So "word" = this map without the rest of the
+# report, "in_report" = the same inside the report, "paper" = match score, for comparison. A third
+# loss lets the network guess a word from the image alone. Decided before any training on slides.
+# The layer is chosen on public images only (HEPASS: 385 images as one slide, rank correlation with
+# the marked fat).
 # Decide: (1) it uses the image if matching on unseen cases beats the same network with swapped images
 # (95 % interval over cases above 0). Otherwise stop: the map means nothing.
 # (2) it follows the word if the "steatosis" map finds fat better than the maps of other words of the

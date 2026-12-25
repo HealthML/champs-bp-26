@@ -261,8 +261,17 @@ def hide(ids: torch.Tensor, target: torch.Tensor, gen, share: float = 0.15):
     return ids.masked_fill(chosen, MASK), torch.where(chosen, target[ids], -1)
 
 
+def one_word(ids: torch.Tensor, target: torch.Tensor, gen):
+    """A random guessable word per text, hidden, without the rest of the text: ids (b, 1), answer."""
+    can = target[ids] >= 0
+    luck = torch.rand(ids.shape, generator=gen, device=ids.device).masked_fill(~can, -1)
+    answer = target[ids.gather(1, luck.argmax(1, keepdim=True))[:, 0]]
+    return torch.full_like(ids[:, :1], MASK), torch.where(can.any(1), answer, -1)
+
+
 def losses(net, data, rows, wrong, gen, k: int):
-    """Match loss over right pairs, wrong reports and wrong slides; and the guessing loss."""
+    """Match loss over right pairs, wrong reports and wrong slides; guessing loss for hidden words
+    in the report; guessing loss for a hidden word without any report around it."""
     rows_t = torch.as_tensor(rows, device=data.device)
     x, ids = data.bag(rows_t, k, gen), data.ids[rows_t]
     ok = torch.as_tensor(wrong >= 0, device=data.device)
@@ -277,7 +286,9 @@ def losses(net, data, rows, wrong, gen, k: int):
     hidden, answer = hide(ids, data.target, gen)
     guess = net.mlm(net(hidden, x)[0][:, 1:])
     mlm = F.cross_entropy(guess.flatten(0, 1), answer.flatten(), ignore_index=-1)
-    return F.binary_cross_entropy_with_logits(scores, truth), mlm
+    hidden, answer = one_word(ids, data.target, gen)
+    alone = F.cross_entropy(net.mlm(net(hidden, x)[0][:, 1]), answer, ignore_index=-1)
+    return F.binary_cross_entropy_with_logits(scores, truth), mlm, alone
 
 
 def fit(data: Data, seed: int, epochs: int | None = None, log=print) -> Fuse:
@@ -305,19 +316,19 @@ def fit(data: Data, seed: int, epochs: int | None = None, log=print) -> Fuse:
     val_wrong = data.others(val, np.random.default_rng(0))[:, 0]
     for epoch in range(epochs):
         net.train()
-        start, total = time.time(), np.zeros(2)
+        start, total = time.time(), np.zeros(3)
         order = rng.permutation(rows)
         wrong = data.others(order, rng)[:, 0]
         batches = range(0, len(order) - CFG["batch"] + 1, CFG["batch"])
         for b in batches:
             part = slice(b, b + CFG["batch"])
-            itm, mlm = losses(net, data, order[part], wrong[part], gen, CFG["patches"])
+            parts = losses(net, data, order[part], wrong[part], gen, CFG["patches"])
             opt.zero_grad()
-            (itm + mlm).backward()
+            sum(parts).backward()
             nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             opt.step()
             plan.step()
-            total += [itm.item(), mlm.item()]
+            total += [v.item() for v in parts]
         net.eval()
         fixed = torch.Generator(data.device).manual_seed(0)
         with torch.inference_mode():
@@ -331,7 +342,8 @@ def fit(data: Data, seed: int, epochs: int | None = None, log=print) -> Fuse:
         found = np.average(
             parts, axis=0, weights=[len(val[i : i + 64]) for i in range(0, len(val), 64)]
         )
-        log(f"seed {seed} epoch {epoch + 1}: train {total / len(batches)}, val {found}, "
+        log(f"seed {seed} epoch {epoch + 1}: match, guess, guess alone: train "
+            f"{(total / len(batches)).round(3)}, val {found.round(3)}, "
             f"{time.time() - start:.1f} s")  # fmt: skip
         if found.sum() < best:
             best, waited = found.sum(), 0
