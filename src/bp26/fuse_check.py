@@ -148,6 +148,32 @@ def maps() -> None:
     print("maps for", len({k.split("|")[0] for k in out}), "slides")
 
 
+def figure(steps: int = 6) -> None:
+    """Public images from the lowest to the highest score of the trained network, for two words;
+    evenly spaced over all images, not hand-picked."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    data = Data()
+    x, fat, _ = hepass_vectors()
+    x = torch.nn.functional.normalize(torch.tensor(x).float(), dim=-1)
+    names = [WORD, CFG["new_slides"]["other_word"]]
+    scores = patch_scores(networks(data), data, x, [data.words.index(w) for w in names])
+    images = np.load(Path(HEAT_CFG["hepass"]["images"]).expanduser())["x"]
+    fig, axes = plt.subplots(2, steps, figsize=(2.3 * steps, 5.6), layout="constrained")
+    for axs, name, score in zip(axes, names, scores.T, strict=True):
+        order = np.argsort(score)
+        for k, i in enumerate(order[np.linspace(0, len(order) - 1, steps).round().astype(int)]):
+            axs[k].imshow(images[i])
+            axs[k].set(xticks=[], yticks=[], xlabel=f"marked fat: {100 * fat[i]:.0f} %")
+        axs[0].set_ylabel(f'"{name}"', fontsize=13)
+        axs[0].set_title("lowest score", loc="left")
+        axs[-1].set_title("highest score", loc="right")
+    fig.savefig(OUT / "public_examples.png", dpi=110)
+
+
 # ---------------------------------------------------------------- tests without new readings
 
 
@@ -419,5 +445,5 @@ def blind(liver_fat: str) -> dict:
 
 
 if __name__ == "__main__":
-    {"maps": lambda: maps(), "evaluate": lambda: evaluate(), "cut": lambda: cut(int(sys.argv[2])),
+    {"maps": lambda: maps(), "figure": lambda: figure(), "evaluate": lambda: evaluate(), "cut": lambda: cut(int(sys.argv[2])),
      "blind": lambda: blind(sys.argv[2])}[sys.argv[1]]()  # fmt: skip
