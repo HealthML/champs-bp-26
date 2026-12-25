@@ -80,6 +80,27 @@ def test_training_finds_the_patches_of_each_word_without_being_told(made_up):
         if not in_report:  # two words for one finding must not push each other away from it
             assert np.mean(own[2]) > 0.85 and np.mean(own[10]) > 0.85
 
+    own, other = [], []
+    for i in rows:
+        words = [w for w in data.ids[i].tolist() if 2 <= w < 10]
+        alone = fuse_check.patch_scores([net], data, data.x[i * 40 : i * 40 + 40].float(), words)
+        for k, w in enumerate(words):
+            own.append(roc_auc_score(truth[i] == w, alone[:, k]))
+            other += [roc_auc_score(truth[i] == v, alone[:, k]) for v in words if v != w]
+    assert np.mean(own) > 0.95 and np.mean(other) < 0.6
+
+
+def test_blind_report_counts_a_shared_patch_for_both_maps(tmp_path, monkeypatch):
+    monkeypatch.setattr(fuse_check, "OUT", tmp_path)
+    (tmp_path / "blind").mkdir()
+    pd.DataFrame({
+        "slide_id": ["a", "a", "b", "b", "b"], "number": [1, 2, 3, 4, 5],
+        "arm": ["word+phrase", "other", "word", "phrase", "other"],
+    }).to_csv(tmp_path / "blind" / "key.csv", index=False)  # fmt: skip
+    got = fuse_check.blind("1,3")
+    assert got["liver_fat"] == {"other": 0, "phrase": 1, "word": 2}
+    assert got["same_patch_word_and_phrase"] == 1 and got["word_vs_phrase"]["only_word"] == 1
+
 
 def test_hidden_words_leave_no_copy_and_only_targets_are_hidden():
     ids = torch.tensor([[2, 3, 2, 4, 2], [4, 4, 0, 0, 0]])

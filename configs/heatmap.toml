@@ -162,5 +162,19 @@ swaps = 5                 # repeats with the image of another slide from the sam
 # the fat-tissue rule, a random tissue quarter of the patch is shown.
 other_words = ["cholestasis", "congestion", "hematopoiesis", "hemozoin", "hemosiderin", "fibrosis",
                "inflammation", "necrosis", "leukocytosis", "pigment"] # findings that are not fat
-blind_slides = 50
 seed = 42
+
+[fuse.new_slides]         # one repair, tested once on new slides; fixed on 2026-12-25 before scoring them
+# Result of rule 2 above: not met (0.60 for "steatosis", 0.56 for other words on the 70 random
+# areas), so rule 3 was not tried. Cause: the reading, not the network. Repair: instead of its
+# attention, ask the network about every patch alone, as if the slide were that one patch (what also
+# worked better for CONCH-Z itself on the first public images). Found on areas read before, so those
+# cannot confirm it.
+# Test: slides with documented steatosis from test cases that no check has used. Hottest patch for
+# "steatosis" (network), for today's phrase map (fine zoom, mean per patch) and for `other_word`
+# (same network; about as frequent in the reports). All three only among patches that the fat-tissue
+# rule allows; one random tissue quarter is shown, blind.
+# The map follows the word if fat shows more often for "steatosis" than for `other_word`, and is
+# better (or worse) than the phrase map if it shows more (or less) often; sign tests, p < 0.05.
+slides = 36
+other_word = "congestion"

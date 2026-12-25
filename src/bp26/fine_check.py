@@ -32,8 +32,13 @@ SMOKE = None  # a number reads only that many patches per slide (set by tests)
 
 
 def chosen_slides(group: str = "fatty") -> pd.DataFrame:
-    """Slides with ("fatty") or without ("clear") documented steatosis."""
+    """Slides with ("fatty") or without ("clear") documented steatosis; "new": see `fuse_check`."""
     from bp26.specialize.probe import folds
+
+    if group == "new":
+        from bp26.fuse_check import new_slides
+
+        return new_slides()
 
     frame = folds("liver", "fivefold")[0]
     bags = bag_paths(frame.slide_id)

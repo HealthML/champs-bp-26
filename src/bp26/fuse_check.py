@@ -69,6 +69,17 @@ def word_map(nets, data: Data, x, word: int, ids=None, how: str = "guess") -> np
     return np.mean([one(net) for net in nets], 0)
 
 
+def patch_scores(nets, data: Data, x, words: list[int]) -> np.ndarray:
+    """(patches, words): how strongly each patch alone, as if it were the slide, makes the network
+    name each word; mean over the networks."""
+    columns = data.target[words]
+    with torch.inference_mode():
+        return np.mean([
+            torch.cat([net.named(part[:, None])[:, columns] for part in x.split(4096)]).cpu().numpy()
+            for net in nets
+        ], 0)  # fmt: skip
+
+
 def report_with(data: Data, i: int, word: int) -> torch.Tensor:
     """The slide's own report words, or the word alone if the report does not hold it."""
     ids = data.ids[i]
@@ -329,42 +340,77 @@ def evaluate() -> None:
 # ---------------------------------------------------------------- blind comparison
 
 
+def new_slides() -> pd.DataFrame:
+    """Random slides with documented steatosis, one per test case that no check has used."""
+    from bp26.fuse import locked_cases
+    from bp26.specialize.probe import folds
+    from bp26.zeroshot import CFG as TEXT_CFG
+    from bp26.zeroshot import bag_paths
+
+    frame = folds("liver", "fivefold")[0]
+    bags = bag_paths(frame.slide_id)
+    split = pd.read_csv(OUT / "slides.csv").set_index("slide_id").split
+    frame = frame[frame.slide_id.map(split).eq("test") & frame.label_steatosis.eq(1)]
+    frame = frame[~frame.case_id.isin(locked_cases(folds("liver", "fivefold")[0], bags))]
+    rng = np.random.default_rng(CFG["seed"])
+    frame = frame.sample(frac=1, random_state=rng).drop_duplicates("case_id")
+    frame = frame.head(CFG["new_slides"]["slides"])
+    return frame.assign(bag=frame.slide_id.map(bags), wsi=TEXT_CFG["share"] + "/" + frame.wsi_path)
+
+
 def cut(workers: int) -> None:
+    """The three hottest patches of every new slide; a patch chosen twice is shown once."""
     from bp26.heatmap import load_model
     from bp26.zeroshot import load_text_side
 
     rng = np.random.default_rng(CFG["seed"])
     proj, text = load_text_side()[0], load_model(EXTRA)[1].numpy()
-    saved, rows, same, slides = np.load(OUT / "maps.npz"), [], 0, 0
-    for s in chosen_slides().sample(frac=1, random_state=rng).itertuples():
-        table, coords, size, spots = slide_maps(s, text, proj, saved)
-        if table.allowed.any():  # the same rule against ordinary fat tissue for both maps
-            table = table[table.allowed]
-        picks = {"word": table.word.idxmax(), "phrase": table.fine_phrase.idxmax()}
-        slides += 1
-        if picks["word"] == picks["phrase"]:
-            same += 1
-        else:
-            for arm, p in picks.items():
-                x, y = coords[p]
-                q = int(rng.choice(spots[spots[:, 0] == p, 1]))
-                rows.append({"slide_id": s.slide_id, "arm": arm, "wsi": s.wsi, "size": size,
-                             "x": int(x), "y": int(y), "quarter": q})  # fmt: skip
-        if slides == CFG["blind_slides"]:
-            break
+    data = Data()
+    nets, row = networks(data), {s: i for i, s in enumerate(data.slides.slide_id)}
+    words = [data.words.index(w) for w in (WORD, CFG["new_slides"]["other_word"])]
+    f, n, a = (WORDS.index(w) for w in ("fat", "normal", "adipose"))
+    rows, dropped = [], 0
+    for s in new_slides().itertuples():
+        path = SCORES / f"{s.slide_id}.npz"
+        if not path.exists() or not len(np.load(path)["spots"]):
+            dropped += 1
+            continue
+        i, heat = row[s.slide_id], np.load(path)["heat"]
+        assert data.slides.split[i] == "test"
+        _, coords, size, spots = slide_signals(s, text, proj)
+        fine = pd.Series(heat[:, f] - heat[:, n]).groupby(spots[:, 0]).mean()
+        own = data.x[data.first[i] : data.first[i] + data.n[i]].float()
+        assert len(own) == len(coords)
+        named = patch_scores(nets, data, own, words)[fine.index]
+        table = pd.DataFrame({"word": named[:, 0], "other": named[:, 1], "phrase": fine.to_numpy()},
+                             index=fine.index)  # fmt: skip
+        coarse = own.numpy() @ text.T
+        allowed = (coarse[:, f] > coarse[:, a])[table.index]
+        table = table[allowed] if allowed.any() else table
+        picks = table.idxmax()
+        for p, arms in picks.groupby(picks).groups.items():
+            x, y = coords[p]
+            rows.append({"slide_id": s.slide_id, "arm": "+".join(arms), "wsi": s.wsi, "size": size,
+                         "x": int(x), "y": int(y), "patches": len(table),
+                         "quarter": int(rng.choice(spots[spots[:, 0] == p, 1]))})  # fmt: skip
     write(pd.DataFrame(rows), OUT / "blind", rng, workers)
-    print("slides", slides, "| both maps pick the same patch:", same)
+    print("slides dropped:", dropped)
 
 
 def blind(liver_fat: str) -> dict:
     key = pd.read_csv(OUT / "blind" / "key.csv")
     said = {int(n) for n in liver_fat.split(",") if n}
     key["fat"] = key.number.isin(said)
+    key = key.assign(arm=key.arm.str.split("+")).explode("arm")
     table = key.pivot(index="slide_id", columns="arm", values="fat")
     report = {
-        "slides_where_the_maps_differ": len(table),
+        "slides": len(table),
         "liver_fat": {k: int(v) for k, v in table.sum().items()},
+        "word_vs_other": compare(table, "word", "other"),
         "word_vs_phrase": compare(table, "word", "phrase"),
+        "same_patch_word_and_phrase": int(
+            key.groupby(["slide_id", "number"]).arm.agg(set).map({"word", "phrase"}.issubset).sum()
+        ),
         "answers": sorted(said),
     }
     (OUT / "blind" / "report.json").write_text(json.dumps(report, indent=1))
