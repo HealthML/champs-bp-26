@@ -1,0 +1,180 @@
+# Text heatmaps on public liver images with marked fat (bp26.heatmap). Fixed before any scoring:
+# choose the variant (method x input size) on the "dev" half, report the "test" half once.
+# Images: Corrected_Subset_B of https://zenodo.org/records/7802211 (CC BY 4.0, mouse liver).
+images = "~/data/lipid-droplets/subset_b.npz"
+out_dir = "outputs/heatmap"
+methods = ["token", "gradcam"]
+input_sizes = [224, 448]  # a 256 px image at the scale of our stored patches, and twice as large
+min_tissue = 0.5          # share of coloured pixels; drops empty glass
+min_fat = 0.01            # an image counts as fatty from this share of marked pixels
+seed = 42
+n_boot = 1000
+words = { fat = "steatosis", normal = "normal" }  # taken from configs/zeroshot.toml, organ liver
+
+[control_words]  # the map of another word should not light up the fat
+blood = ["red blood cells", "erythrocytes in a blood vessel"]
+nuclei = ["cell nuclei", "hepatocyte nuclei"]
+
+[hepass]  # human liver, https://doi.org/10.17632/4mcc9rg4k5.1 (CC BY 4.0); same map as chosen above
+images = "~/data/hepass/hepass.npz"
+input_size = 448
+crop = 256                # 416 px images are read as four overlapping 256 px crops
+
+[patch_check]  # blind check on our slides: hottest area against a random area of the same slide
+out_dir = "outputs/patch_check"
+patch = 512               # stored patch at 20x; its hottest (or a random) 256 px quarter is shown
+max_tries = 100           # areas searched for enough tissue; a slide without one is dropped
+seed = 42
+
+[patch_check.rounds.1]    # slides are drawn at random, one per case; the report decides the group
+fatty = [0, 20]           # report documents steatosis: places in the random order
+clear = [0, 10]           # report documents no steatosis
+min_tissue = 0.0
+
+[patch_check.rounds.2]    # new slides; fixed after round 1, which often picked almost empty areas
+fatty = [20, 40]
+clear = [0, 0]
+min_tissue = 0.5          # same limit as for the public images above; applies to both areas
+
+[word_panel]              # does the map follow the word? Every word is treated exactly alike
+images = 100              # HEPASS images with at least min_fat marked, drawn at random
+seed = 42
+
+[word_panel.words]        # "fat" and "normal" as above; the first three can look like round holes
+adipose = ["adipose tissue", "fat tissue", "adipocytes"]
+vessel = ["blood vessel", "empty vessel lumen", "central vein"]
+background = ["empty background", "white glass background", "no tissue"]
+blood = ["red blood cells", "erythrocytes", "congestion"]
+nuclei = ["cell nuclei", "hepatocyte nuclei", "nucleus"]
+inflammation = ["inflammation", "lymphocytes", "inflammatory infiltrate"]
+fibrosis = ["fibrosis", "collagen fibers", "scar tissue"]
+necrosis = ["necrosis", "necrotic hepatocytes", "dead tissue"]
+cholestasis = ["cholestasis", "bile plugs", "bile pigment"]
+tumor = ["tumor", "carcinoma", "malignant cells"]
+
+[fine_check]              # blind check on new slides: "fatty liver" against another word and chance
+out_dir = "outputs/fine_check"
+fatty = [40, 110]         # places in the random order of patch_check, after its two rounds
+clear = [10, 80]          # the same for slides whose report documents no steatosis
+min_tissue = 0.5          # of a 256 px quarter; applies to all three areas
+words = ["fat", "vessel"] # hottest quarter for each word by mean(word - normal), but only where
+                          # the stored patch is closer to the word than to "adipose"
+max_minutes = 40          # the job stops itself when the measured speed would exceed this
+seed = 42
+
+[slide_maps]              # whole-slide "fatty liver" maps from the values of fine_check
+out_dir = "outputs/slide_maps"
+slides = 10               # evenly spaced from the coldest to the hottest slide, not hand-picked
+min_areas = 100           # smaller slides hold too little tissue to look at
+close_ups = 4             # hottest areas (at least `apart` areas from each other) and random ones
+apart = 4
+longest_side = 1800       # pixels of the overview
+seed = 42
+
+[human_check]             # one sheet for a human reader; Claude answers it first, separately
+out_dir = "outputs/human_check"
+said_fat = 8              # pieces of fine_check that Claude called liver fat
+said_no_fat = 8           # and pieces it did not
+grey = 8                  # areas the fat-tissue rule removed, all from slide `grey_slide`
+grey_slide = 9            # number in slide_maps; the rule removed 74 % of it
+seed = 42
+
+[grey_check]              # looks at the rule against ordinary fat tissue (stored patch: fat <= adipose)
+out_dir = "outputs/grey_check"
+slides = 50               # of the 70, at random, without the slide that showed the flaw
+per_slide = 2             # random removed areas; read as liver fat, fat tissue or neither
+flawed_slide = 9          # number in slide_maps
+seed = 42
+
+[fat_or_not]              # is the map colder on slides without documented fat? fixed before scoring
+out_dir = "outputs/fat_or_not"
+top_share = 0.05          # main slide score: mean heat of the hottest 5 % of the areas that the
+                          # fat-tissue rule allows; as in the first whole-slide test
+min_areas = 20            # slides with fewer allowed areas are dropped and counted
+severity = { 1 = "minimal", 2 = "mild", 3 = "moderate", 4 = "severe" }
+# The map tells slides with fat from slides without if the interval of the main AUROC lies above 0.5
+# and the AUROC among slides of the same site, the same lab and the same age group each reach 0.6.
+# Otherwise no fuse network is trained.
+within_at_least = 0.6
+seed = 42
+
+[area_levels]             # is the whole map right, not just its hottest spot? fixed before cutting
+out_dir = "outputs/area_levels"
+slides = 30               # random ones of the 70 with documented fat; same map and fat-tissue rule
+min_areas = 100           # allowed areas a slide needs
+bands = { hot = [0.95, 1.0], medium = [0.45, 0.55], cold = [0.0, 0.05] } # places in the slide's own
+                          # ranking; one random area each, none that was read in an earlier check
+# Reader grades every area without knowing its band: 0 no, 1 some, 2 much fat in liver cells.
+# The map holds if (a) hot is graded above cold (sign test over slides, p < 0.01), (b) the share of
+# areas with fat falls from hot to medium to cold, and (c) heat follows the grade better than the
+# share of white pixels does. If only (a) holds, the map finds hot spots but "cold" must not be
+# read as "no fat". If (a) fails, no per-word training: the baseline itself would be unreliable.
+seed = 42
+
+[fuse]                    # heatmap per report word after "Align before Fuse" (arXiv 2107.07651)
+# Frozen: CONCH v1.5 patch embeddings (stored, 512 px at 20x) and the CONCH-Z text model, both in
+# their shared, aligned space. Every report word passes the text model alone, because that model reads
+# left to right and has no mask token. Trained: a small fuse network (words look at each other and at
+# the patches) with the paper's two tasks: does this report belong to this slide, and guess the
+# hidden word. Left out: contrastive loss (alignment is frozen), momentum distillation.
+out_dir = "outputs/fuse"
+findings = "/sc/projects/sci-lippert/champs/reports/derived_gemma4_31b_corpus_ALL_v4_5/findings.parquet"
+kinds = ["condition", "negation", "diagnosis"] # quotes of the slide's own lab, in table order
+max_words = 32
+min_cases = 20            # a word is a target for guessing from this many training cases
+no_target = ["and", "of", "with", "the", "in", "a", "to", "or", "no", "is", "for", "on", "by", "not",
+             "are", "was", "there", "seen", "observed", "present", "within", "findings"]
+# Words inside a "negation" quote ("no inflammation") are read but never hidden or guessed.
+val = 0.1                 # share of cases; stops training
+test = 0.1                # share of cases; plus every case whose slide was used in a check above
+min_stratum = 10          # wrong reports: same lab, site and age group; smaller groups: lab and site
+layers = 3
+width = 256
+heads = 4
+dropout = 0.2             # the network also names all report words from the image alone, each word
+                          # by itself (yes or no), so words of one report do not compete
+patches = 512             # random patches per slide and step; all patches for the maps
+batch = 64
+epochs = 40
+patience = 8
+lr = 3e-4
+weight_decay = 0.05
+warmup = 200              # steps
+seeds = [1, 2, 3]         # the map is the mean over the three networks
+wrong_reports = 5         # per test slide
+swaps = 5                 # repeats with the image of another slide from the same group
+# Word map: Grad-CAM on one cross-attention layer, as in the paper, but of another score. On made-up
+# slides (tests/test_fuse.py) the paper's score, the match of text and image, does not lead back to
+# the patches of a word: it can read the slide without the word. The guessing task does: hide the
+# word and ask which patches make the network guess it. So "word" = this map without the rest of the
+# report, "in_report" = the same inside the report, "paper" = match score, for comparison. A third
+# loss lets the network name the report words from the image alone; "word" reads that answer.
+# Decided before any training on slides, after a code review found that words of one report would
+# otherwise compete and push a map away from its finding.
+# The layer is chosen on public images only (HEPASS: 385 images as one slide, rank correlation with
+# the marked fat).
+# Decide: (1) it uses the image if matching on unseen cases beats the same network with swapped images
+# (95 % interval over cases above 0). Otherwise stop: the map means nothing.
+# (2) it follows the word if, on the 70 random areas read before, the "steatosis" map ranks fat higher
+# than the maps of `other_words` do on average (AUROC difference, 95 % interval over slides above 0).
+# (3) it is better than today's phrase map only if, on 50 unseen slides, a blind reader sees fat more
+# often in its hottest patch (sign test p < 0.05). Equal terms: both maps per 512 px patch, both with
+# the fat-tissue rule, a random tissue quarter of the patch is shown.
+other_words = ["cholestasis", "congestion", "hematopoiesis", "hemozoin", "hemosiderin", "fibrosis",
+               "inflammation", "necrosis", "leukocytosis", "pigment"] # findings that are not fat
+seed = 42
+
+[fuse.new_slides]         # one repair, tested once on new slides; fixed on 2026-12-25 before scoring them
+# Result of rule 2 above: not met (0.60 for "steatosis", 0.56 for other words on the 70 random
+# areas), so rule 3 was not tried. Cause: the reading, not the network. Repair: instead of its
+# attention, ask the network about every patch alone, as if the slide were that one patch (what also
+# worked better for CONCH-Z itself on the first public images). Found on areas read before, so those
+# cannot confirm it.
+# Test: slides with documented steatosis from test cases that no check has used. Hottest patch for
+# "steatosis" (network), for today's phrase map (fine zoom, mean per patch) and for `other_word`
+# (same network; about as frequent in the reports). All three only among patches that the fat-tissue
+# rule allows; one random tissue quarter is shown, blind.
+# The map follows the word if fat shows more often for "steatosis" than for `other_word`, and is
+# better (or worse) than the phrase map if it shows more (or less) often; sign tests, p < 0.05.
+slides = 36
+other_word = "congestion"
